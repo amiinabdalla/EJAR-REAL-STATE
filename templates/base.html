@@ -78,13 +78,14 @@
         </p>
       </div>
 
-      <!-- Quick Links -->
+      
+    <!-- Quick Links -->
       <div>
         <h4 class="text-white font-semibold mb-3">Quick Links</h4>
         <ul class="space-y-2">
-          <li><a href="/" class="text-blue-100/85 hover:text-white transition">Home</a></li>
-          <li><a href="/submit" class="text-blue-100/85 hover:text-white transition">List a Property</a></li>
-          <li><a href="/favorites" class="text-blue-100/85 hover:text-white transition">Saved Properties</a></li>
+          <li><a href="{{ url_for('index') }}" class="text-blue-100/85 hover:text-white transition">Home</a></li>
+          <li><a href="{{ url_for('add_property') }}" class="text-blue-100/85 hover:text-white transition">List a Property</a></li>
+          <li><a href="{{ url_for('my_favorites') }}" class="text-blue-100/85 hover:text-white transition">Saved Properties</a></li>
         </ul>
       </div>
 
