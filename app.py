@@ -743,6 +743,15 @@ def _apply_form(prop, data):
 # --------------------------------------------------------------------------
 # Public pages + API
 # --------------------------------------------------------------------------
+@app.route('/terms')
+def terms():
+    return render_template('terms.html')
+
+@app.route('/privacy')
+def privacy():
+    return render_template('privacy.html')
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
