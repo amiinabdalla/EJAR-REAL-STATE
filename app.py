@@ -38,6 +38,7 @@ from werkzeug.utils import secure_filename
 
 from i18n import JS_KEYS, LANGS, tr
 from models import Favorite, Image, Property, User, db
+from admin_features import record, suspended, send_pending_email, snapshot, activity_rows, register_routes
 
 # --------------------------------------------------------------------------
 # Configuration (everything sensitive comes from environment variables)
@@ -319,6 +320,10 @@ def init_db():
     _prepare_sqlite_file()
     with app.app_context():
         db.create_all()          # creates missing tables only (e.g. favorites)
+        if USE_PG:
+            for table in ("ejar_activity", "ejar_notifications", "ejar_suspended_accounts"):
+                db.session.execute(text(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY"))
+            db.session.commit()
         _ensure_columns()
         _relax_postgres_checks()
         _ensure_admin()
@@ -399,8 +404,9 @@ def load_user_and_check_csrf():
     uid = session.get("user_id")
     if uid:
         g.user = db.session.get(User, uid)
-        if g.user is None:
+        if g.user is None or suspended(g.user):
             session.pop("user_id", None)
+            g.user = None
     if request.method == "POST":
         token = session.get("_csrf", "")
         sent = request.form.get("_csrf") or request.headers.get("X-CSRF-Token", "")
@@ -994,6 +1000,8 @@ def register():
                         password_hash=generate_password_hash(password))
             db.session.add(user)
             try:
+                db.session.flush()
+                record("registration", f"New user registered: {user.name}", actor=user)
                 db.session.commit()
             except IntegrityError:
                 db.session.rollback()
@@ -1019,7 +1027,7 @@ def login():
             return render_template("login.html", form=form), 429
         email = form.get("email", "").strip().lower()
         user = db.session.scalar(select(User).where(User.email == email))
-        if user and check_password_hash(user.password_hash, form.get("password", "")):
+        if user and not suspended(user) and check_password_hash(user.password_hash, form.get("password", "")):
             session.clear()
             session["user_id"] = user.id
             session.permanent = True
@@ -1084,7 +1092,18 @@ def add_property():
             _apply_form(prop, data)
             prop.images = [Image(image_url=u) for u in urls]
             db.session.add(prop)
-            commit_or_cleanup(urls, doc_ref)
+            try:
+                db.session.flush()
+                record("property_added", f"New property submitted: {prop.title}", prop, email=not is_admin)
+                if doc_ref:
+                    record("document_added", f"Ownership document received: {prop.title}", prop)
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                for u in urls: remove_upload(u)
+                remove_ownership_doc(doc_ref)
+                raise
+            send_pending_email()
             flash_t("flash_added" if is_admin else "flash_added_pending", "success")
             return redirect(url_for("dashboard"))
     return render_template("add_property.html", form=form, editing=False,
@@ -1138,7 +1157,11 @@ def edit_property(pid):
                 prop.images.remove(existing[img_id])
             for url in urls:
                 prop.images.append(Image(image_url=url))
+            record("property_edited", f"Property updated: {prop.title}", prop, email=not is_admin)
+            if new_doc_ref:
+                record("document_added", f"Ownership document received: {prop.title}", prop)
             commit_or_cleanup(urls, new_doc_ref)
+            send_pending_email()
             for url in removed_urls:
                 remove_upload(url)
             if new_doc_ref and old_doc:
@@ -1158,6 +1181,7 @@ def delete_property(pid):
         abort(403)
     urls = [img.image_url for img in prop.images]
     doc_ref = prop.ownership_doc
+    record("property_deleted", f"Property deleted: {prop.title}", prop, admins=False)
     db.session.delete(prop)                      # cascades images + favorites
     db.session.commit()
     for url in urls:
@@ -1184,7 +1208,9 @@ def change_status(pid):
             prop.is_verified = False
     else:
         abort(400)
+    record("property_" + action, f"Property {action}: {prop.title}", prop, email=action == "reopen" and not g.user.is_admin)
     db.session.commit()
+    send_pending_email()
     flash_t("flash_status", "success")
     return redirect(url_for("dashboard"))
 
@@ -1200,8 +1226,12 @@ def admin():
         .options(selectinload(Property.images), selectinload(Property.owner))
         .order_by(case((Property.status == "pending", 0), else_=1), Property.id.desc())).all()
     rows = [p.to_dict(private=True) for p in props]
+    if request.args.get("fragment") == "1":
+        ctx = dict(props=rows, pending=[r for r in rows if r["status"] == "pending"], stats=snapshot(), activities=activity_rows())
+        return jsonify(listings=render_template("_admin_listings.html", **ctx), stats_html=render_template("_admin_stats.html", **ctx), recent=render_template("_admin_recent.html", **ctx), stats=ctx["stats"])
     return render_template("admin.html", props=rows,
-                           pending=[r for r in rows if r["status"] == "pending"])
+                           pending=[r for r in rows if r["status"] == "pending"],
+                           stats=snapshot(), activities=activity_rows(), fragment=False)
 
 
 @app.route("/admin/action/<int:pid>", methods=["POST"])
@@ -1226,6 +1256,8 @@ def admin_action(pid):
         prop.is_verified = False
     else:
         abort(400)
+    labels = {"approve": "approved", "reject": "rejected", "verify": "verified", "unverify": "verification removed"}
+    record("moderation_" + action, f"Your property {prop.title}: {labels[action]}", prop, owner=True, admins=False)
     db.session.commit()
     flash_t("flash_status", "success")
     return redirect(url_for("admin"))
@@ -1286,6 +1318,8 @@ def err413(_e):
 def err500(_e):
     return _error(500, "err_500")
 
+
+register_routes(app, admin_required, login_required)
 
 # Create tables / admin / samples on import so gunicorn works too.
 init_db()
