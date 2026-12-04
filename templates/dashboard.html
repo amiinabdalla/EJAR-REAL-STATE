@@ -16,10 +16,11 @@
 
   <div class="space-y-3">
     {% for p in props %}
-    <div class="bg-white rounded-xl shadow p-4 flex flex-col sm:flex-row gap-4">
+    <div class="bg-white rounded-xl shadow p-4">
+      <div class="flex flex-col sm:flex-row gap-4">
       <img src="{{ p.images[0] if p.images else url_for('static', filename='logo.svg') }}" alt=""
            class="w-full sm:w-40 h-28 object-cover rounded-lg bg-blue-50">
-      <div class="flex-1">
+      <div class="flex-1 min-w-0">
         <div class="flex flex-wrap items-center gap-2">
           <h2 class="font-semibold">{{ p.title }}</h2>
           <span class="text-xs font-semibold px-2 py-0.5 rounded-full {{ badge[p.status] }}">{{ t('status_' ~ p.status) }}</span>
@@ -29,11 +30,14 @@
   {{ t('type_' ~ p.type) }} · {{ t('cat_' ~ p.category) }} · 📍 {{ p.neighborhood }}, {{ p.city }} ·
   <span class="font-semibold text-blue-700">${{ '{:,.0f}'.format(p.price) }}</span>
 </p>
+      </div>
+      </div>
 
 {% if p.status == 'rejected' and p.reject_reason %}
-  <p class="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5 mt-2">
-    <strong>Sababta diidmada:</strong> {{ p.reject_reason }}
-  </p>
+  <section class="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 sm:p-5" aria-label="{{ 'Sababta diidmada' if lang == 'so' else 'Rejection reason' }}">
+    <h3 class="text-red-700 font-bold text-base mb-3">ⓘ {{ 'Sababta diidmada' if lang == 'so' else 'Rejection reason' }}</h3>
+    <div class="text-sm sm:text-base leading-relaxed text-slate-800 whitespace-pre-wrap" style="overflow-wrap:anywhere">{{ p.reject_reason | rejection_message }}</div>
+  </section>
 {% endif %}
 
 <div class="flex flex-wrap gap-2 mt-3 text-sm">
@@ -46,7 +50,6 @@
   {% endif %}
   {{ post_btn(url_for('delete_property', pid=p.id), t('act_delete'), 'px-3 py-1.5 rounded-lg bg-red-50 text-red-700 font-semibold', t('confirm_delete')) }}
 </div>
-      </div>
     </div>
     {% endfor %}
   </div>
