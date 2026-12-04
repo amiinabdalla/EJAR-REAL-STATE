@@ -110,9 +110,9 @@
 
       <div>
         <label class="block text-sm font-semibold mb-1">Ownership Document (PDF / Image)</label>
-        <input type="file" id="ownership_doc" name="ownership_doc" accept=".pdf,image/jpeg,image/png,image/webp"
+        <input type="file" id="ownership_doc" name="ownership_doc" accept=".pdf,image/jpeg,image/png"
                class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-amber-50 file:px-4 file:py-2 file:font-semibold file:text-amber-800">
-        <p class="text-xs text-slate-400 mt-1">Upload property ownership document (PDF, JPG, PNG, WebP).</p>
+        <p class="text-xs text-slate-400 mt-1">Upload property ownership document (PDF, JPG, PNG; max 5 MB).</p>
       </div>
 
       {% if current_user.is_admin %}
