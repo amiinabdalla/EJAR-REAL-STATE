@@ -1,8 +1,3 @@
-
-
-
-
-
 """Tiny translation helper: English (en) and Somali (so)."""
 
 LANGS = ("en", "so")
@@ -99,7 +94,144 @@ _T = {
     "report_msg": ("Hi, I want to report listing ID #{id}",
                    "Salaan, waxaan rabaa inaan ka warbixiyo liiska ID #{id}"),
     "description": ("Description", "Sharaxaad"),
+    "location": ("Location", "Goobta"),
+    "not_public": ("This listing is not public yet.",
+                   "Liiskan weli guud ahaan lama arki karo."),
+
+    # forms
+    "form_add_title": ("Add a Property", "Ku dar Guri ama Dhul"),
+    "form_edit_title": ("Edit Property", "Wax ka beddel Liiska"),
+    "f_title": ("Title", "Cinwaanka"),
+    "f_description": ("Description", "Sharaxaad"),
+    "f_price": ("Price ($)", "Qiimaha ($)"),
+    "f_price_hint": ("For rentals, enter the monthly rent.",
+                     "Haddii ay tahay kiro, geli kirada bishii."),
+    "f_neighborhood": ("Neighborhood", "Xaafadda"),
+    "f_whatsapp": ("WhatsApp number", "Lambarka WhatsApp"),
+    "f_whatsapp_hint": ("Country code, no + or spaces, e.g. 252907123456",
+                        "Koodhka dalka, + iyo meel bannaan la'aan, tusaale 252907123456"),
+    "f_photos": ("Photos (up to 6)", "Sawirro (ilaa 6)"),
+    "f_photos_hint": ("JPG, PNG or WebP. Big photos are resized automatically.",
+                      "JPG, PNG ama WebP. Sawirrada waaweyn si toos ah ayaa loo yareeyaa."),
+    "f_current_photos": ("Current photos (tick to remove)",
+                         "Sawirrada hadda jira (calaamadee si aad u tirtirto)"),
+    "f_location_hint": ("Click the map to drop the pin, or drag it.",
+                        "Riix khariidadda si aad u dhigto calaamadda, ama jiid."),
+    "f_lat": ("Latitude", "Latitude"),
+    "f_lng": ("Longitude", "Longitude"),
+    "f_verified": ("Mark as Verified (admin only)",
+                   "U calaamadee La xaqiijiyey (maamulka oo keliya)"),
+    "f_save": ("Save", "Kaydi"),
+    "review_note": ("Your listing will be reviewed by our team before it appears publicly.",
+                    "Liiskaaga kooxdayada ayaa dib u eegi doonta ka hor inta aan si guud loo muujin."),
+
+    # auth
+    "login_title": ("Login", "Gal"),
+    "register_title": ("Create an account", "Samee akoon"),
+    "f_name": ("Full name", "Magaca oo dhan"),
+    "f_email": ("Email", "Email"),
+    "f_password": ("Password", "Erayga sirta"),
+    "f_password_hint": ("At least 8 characters", "Ugu yaraan 8 xaraf"),
+    "no_account": ("No account yet?", "Akoon ma haysatid?"),
+    "have_account": ("Already have an account?", "Akoon ma haysataa?"),
+
+    # dashboard / admin
+    "dash_title": ("My Listings", "Liisaskayga"),
+    "dash_empty": ("You have not added any listings yet.",
+                   "Weli liis ma aadan ku darin."),
+    "status_pending": ("Pending review", "Dib u eegis la sugayo"),
+    "status_approved": ("Live", "Furan"),
+    "status_rejected": ("Rejected", "La diiday"),
+    "status_closed": ("Closed", "Xiran"),
+    "act_view": ("View", "Eeg"),
+    "act_edit": ("Edit", "Wax ka beddel"),
+    "act_delete": ("Delete", "Tirtir"),
+    "act_close": ("Mark rented/sold", "U calaamadee la kiraystay/la iibiyay"),
+    "act_reopen": ("Reopen", "Dib u fur"),
+    "act_approve": ("Approve", "Oggolow"),
+    "act_reject": ("Reject", "Diid"),
+    "act_verify": ("Verify", "Xaqiiji"),
+    "act_unverify": ("Unverify", "Ka qaad xaqiijinta"),
+    "confirm_delete": ("Delete this listing permanently?",
+                       "Ma tirtiraa liiskan weligiis?"),
+    "admin_title": ("Admin panel", "Gudiga maamulka"),
+    "admin_pending": ("Pending approval", "Sugaya oggolaansho"),
+    "admin_all": ("All listings", "Dhammaan liisaska"),
+    "admin_none": ("Nothing here.", "Waxba halkan ma jiraan."),
+    "owner": ("Owner", "Mulkiilaha"),
+
+    # errors
+    "err_title": ("Something went wrong", "Wax khalad ah ayaa dhacay"),
+    "err_404": ("The page you are looking for does not exist.",
+                "Bogga aad raadinayso ma jiro."),
+    "err_403": ("You are not allowed to do that.", "Ma haysatid ogolaansho."),
+    "err_400": ("Bad request. Please go back and try again.",
+                "Codsigu waa khalad. Fadlan dib u tag oo mar kale isku day."),
+    "err_413": ("The upload is too large.", "Faylka aad soo gelisay aad buu u weyn yahay."),
+    "err_500": ("Server error. Please try again later.",
+                "Khalad server. Fadlan mar dambe isku day."),
+    "btn_home": ("Go to home", "Tag bogga hore"),
+
+    # validation + flash
+    "e_title": ("Title is required (max 120 characters).",
+                "Cinwaanka waa loo baahan yahay (ugu badnaan 120 xaraf)."),
+    "e_desc_long": ("Description is too long (max 2000).",
+                    "Sharaxaadu aad bay u dheer tahay (ugu badnaan 2000)."),
+    "e_price": ("Price must be a positive number.", "Qiimuhu waa inuu noqdaa tiro togan."),
+    "e_type": ("Choose Rent or Sale.", "Dooro Kiro ama Iib."),
+    "e_category": ("Choose a category.", "Dooro qayb."),
+    "e_area": ("Neighborhood is required.", "Xaafadda waa loo baahan yahay."),
+    "e_coords": ("Pick a location inside Puntland on the map.",
+                 "Khariidadda ka dooro goob ku taal Puntland."),
+    "e_city": ("Choose a city.", "Dooro magaalo."),
+    "e_coords_city": ("The pin is too far from the selected city. Check the city or move the pin.",
+                      "Calaamaddu aad bay uga fog tahay magaalada la doortay. Hubi magaalada ama dhaqaaji calaamadda."),
+    "e_whatsapp": ("Enter a valid WhatsApp number with country code (no leading 0).",
+                   "Geli lambar WhatsApp oo sax ah oo leh koodhka dalka (0 ha ku bilaabin)."),
+    "e_images_type": ("Only JPG, PNG or WebP photos are allowed.",
+                      "JPG, PNG ama WebP oo keliya ayaa la ogol yahay."),
+    "e_images_count": ("You can have at most 6 photos.",
+                       "Waxaad haysan kartaa ugu badnaan 6 sawir."),
+    "e_doc_type": ("Invalid ownership document. Use PDF, JPG or PNG, up to 5 MB.", "Dukumentigu sax ma aha. Isticmaal PDF, JPG ama PNG, ugu badnaan 5 MB."),
+    "e_images_upload": ("Photo upload failed. Please try again.",
+                        "Sawirka lama soo gelin karin. Mar kale isku day."),
+    "e_images_bad": ("One of the photos could not be read.",
+                     "Sawirrada mid ma la akhrin karin."),
+    "e_name": ("Please enter your name.", "Fadlan geli magacaaga."),
+    "e_email": ("Enter a valid email address.", "Geli email sax ah."),
+    "e_password_short": ("Password must be at least 8 characters.",
+                         "Erayga sirtu waa inuu ahaado ugu yaraan 8 xaraf."),
+    "e_email_taken": ("This email is already registered.",
+                      "Email-kan hore ayaa loo diiwaangeliyey."),
+    "e_login": ("Wrong email or password.", "Email ama erayga sirta waa khalad."),
+    "e_rate": ("Too many attempts. Try again in a few minutes.",
+               "Isku day aad u badan. Daqiiqado kadib mar kale isku day."),
+    "flash_added": ("Property added and is now live!",
+                    "Liiska waa lagu daray oo hadda waa furan yahay!"),
+    "flash_added_pending": ("Property submitted. It will appear after review.",
+                            "Liiska waa la gudbiyey. Wuxuu soo muuqan doonaa dib u eegis kadib."),
+    "flash_updated": ("Property updated.", "Liiska waa la cusboonaysiiyey."),
+    "flash_deleted": ("Property deleted.", "Liiska waa la tirtiray."),
+    "flash_status": ("Status updated.", "Xaaladda waa la beddelay."),
+    "flash_welcome": ("Welcome! Your account is ready.",
+                      "Soo dhawow! Akoonkaaga waa diyaar."),
+    "flash_logged_in": ("Logged in.", "Waad gashay."),
+    "flash_logged_out": ("Logged out.", "Waad ka baxday."),
+    "flash_need_login": ("Please log in first.", "Fadlan marka hore gal."),
+}
+
+# Keys the browser JavaScript on the home page needs
+JS_KEYS = (
+    "loading", "found_n", "found_1", "none_found", "load_error", "per_month",
+    "verified", "contact_wa", "no_photo", "view_details", "wa_message",
+    "type_Rent", "type_Sale", "cat_House", "cat_Land", "cat_Apartment",
+    "cat_Commercial", "fav_add", "fav_remove",
+)
 
 
-
-
+def tr(lang, key, **kwargs):
+    pair = _T.get(key)
+    if pair is None:
+        return key
+    text = pair[1] if lang == "so" else pair[0]
+    return text.format(**kwargs) if kwargs else text
