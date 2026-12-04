@@ -21,6 +21,7 @@ import uuid
 import requests
 from collections import defaultdict, deque
 from functools import wraps
+from markupsafe import Markup, escape
 
 from flask import (Flask, Response, abort, flash, g, jsonify, redirect,
                    render_template, request, send_from_directory, session,
@@ -266,7 +267,7 @@ def _ensure_columns():
         print("[info] Added 'city' column: existing listings were set to Bosaso.")
     if "reject_reason" not in cols:
         db.session.execute(text(
-            "ALTER TABLE properties ADD COLUMN reject_reason VARCHAR(300)"))
+            "ALTER TABLE properties ADD COLUMN reject_reason TEXT"))
         db.session.commit()
         print("[info] Added 'reject_reason' column.")
 
@@ -347,6 +348,19 @@ def csrf_token():
 
 
 app.jinja_env.globals["csrf_token"] = csrf_token
+
+
+@app.template_filter("rejection_message")
+def rejection_message(value):
+    # Support simple pasted Markdown without allowing user-supplied HTML.
+    value = (value or "").replace("\r\n", "\n").replace("\r", "\n")
+    value = re.sub(r"(?m)^[ \t]*(?:>[ \t]*)+", "", value)
+    parts = re.split(r"(\*\*[^*\n]+\*\*)", value)
+    return Markup("").join(
+        Markup("<strong>{}</strong>").format(part[2:-2])
+        if part.startswith("**") and part.endswith("**") and len(part) > 4
+        else escape(part) for part in parts
+    )
 
 
 @app.context_processor
@@ -1199,9 +1213,13 @@ def admin_action(pid):
         prop.status = "approved"
         prop.reject_reason = None
     elif action == "reject":
-        prop.status = "rejected"
         reason = (request.form.get("reason") or "").strip()
-        prop.reject_reason = reason[:300] if reason else None
+        if not reason or len(reason) > 5000:
+            flash("Qor sababta diidmada (1–5000 xaraf)." if current_lang() == "so"
+                  else "Enter a rejection reason (1–5000 characters).", "error")
+            return redirect(url_for("admin"))
+        prop.status = "rejected"
+        prop.reject_reason = reason
     elif action == "verify":
         prop.is_verified = True
     elif action == "unverify":
