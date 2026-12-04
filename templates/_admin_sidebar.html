@@ -1,0 +1,9 @@
+<aside class="bg-white rounded-xl border p-3 self-start lg:sticky lg:top-4"><p class="text-xs uppercase tracking-wider text-slate-500 px-3 py-2">EJAR management</p><nav class="grid grid-cols-2 lg:grid-cols-1 gap-1 text-sm">
+<a class="rounded-lg px-3 py-2 hover:bg-blue-50 font-semibold text-blue-800" href="{{ url_for('admin') }}">▦ Overview & reports</a>
+<a class="rounded-lg px-3 py-2 hover:bg-blue-50" href="{{ url_for('admin') }}#properties">⌂ Properties</a>
+<a class="rounded-lg px-3 py-2 hover:bg-blue-50" href="{{ url_for('admin') }}?filter=pending#properties">◷ Pending approval</a>
+<a class="rounded-lg px-3 py-2 hover:bg-blue-50" href="{{ url_for('admin_users') }}">♙ Users</a>
+<a class="rounded-lg px-3 py-2 hover:bg-blue-50" href="{{ url_for('admin_documents') }}">▤ Documents</a>
+<a class="rounded-lg px-3 py-2 hover:bg-blue-50" href="{{ url_for('admin_activity') }}">☷ Activity logs</a>
+<button type="button" class="rounded-lg px-3 py-2 text-left hover:bg-blue-50" onclick="document.getElementById('noticeToggle').click()">♧ Notifications</button>
+</nav></aside>
