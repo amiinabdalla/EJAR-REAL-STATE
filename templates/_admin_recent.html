@@ -1,0 +1,1 @@
+{% for a in activities[:5] %}<div class="py-2 border-b last:border-0"><p class="text-sm font-medium break-words">{{ a.message }}</p><p class="text-xs text-slate-500">{{ a.created_at }} UTC</p></div>{% else %}<p class="text-sm text-slate-500">No activity recorded yet.</p>{% endfor %}
