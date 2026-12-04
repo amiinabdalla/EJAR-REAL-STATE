@@ -14,7 +14,7 @@
      data-status="{{ p.status }}"
      data-verified="{{ '1' if p.is_verified else '0' }}">
   <img src="{{ p.images[0] if p.images else url_for('static', filename='logo.svg') }}" alt="" class="w-full sm:w-32 h-24 object-cover rounded-lg bg-blue-50">
-  <div class="flex-1">
+  <div class="flex-1 min-w-0">
     <div class="flex flex-wrap items-center gap-2">
       <a href="{{ url_for('property_detail', pid=p.id) }}" class="font-semibold hover:underline">#{{ p.id }} · {{ p.title }}</a>
       <span class="text-xs font-semibold px-2 py-0.5 rounded-full {{ badge[p.status] }}">{{ t('status_' ~ p.status) }}</span>
@@ -27,23 +27,28 @@
     </p>
 
     {% if p.status == 'rejected' and p.reject_reason %}
-      <p class="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5 mt-2">
-        <strong>Sababta diidmada:</strong> {{ p.reject_reason }}
-      </p>
+      <section class="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 sm:p-5" aria-label="{{ 'Sababta diidmada' if lang == 'so' else 'Rejection reason' }}">
+    <h3 class="text-red-700 font-bold text-base mb-3">ⓘ {{ 'Sababta diidmada' if lang == 'so' else 'Rejection reason' }}</h3>
+    <div class="text-sm sm:text-base leading-relaxed text-slate-800 whitespace-pre-wrap" style="overflow-wrap:anywhere">{{ p.reject_reason | rejection_message }}</div>
+  </section>
     {% endif %}
 
     <div class="flex flex-wrap gap-2 mt-3 text-sm">
       {% if p.status != 'approved' %}
         {{ post_btn(url_for('admin_action', pid=p.id), t('act_approve'), 'px-3 py-1.5 rounded-lg bg-green-600 text-white font-semibold', '', 'action', 'approve') }}
       {% endif %}
-      {% if p.status != 'rejected' %}
-        <form method="post" action="{{ url_for('admin_action', pid=p.id) }}" class="inline" onsubmit="return askRejectReason(this)">
+      <details class="w-full">
+        <summary class="cursor-pointer inline-block px-3 py-1.5 rounded-lg border border-red-200 text-red-700 font-semibold">{{ ('Wax ka beddel sababta' if lang == 'so' else 'Edit rejection reason') if p.status == 'rejected' else t('act_reject') }}</summary>
+        <form method="post" action="{{ url_for('admin_action', pid=p.id) }}" class="mt-3 p-3 rounded-lg border border-red-200 bg-red-50 space-y-2">
           <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
           <input type="hidden" name="action" value="reject">
-          <input type="hidden" name="reason" value="">
-          <button type="submit" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50">{{ t('act_reject') }}</button>
+          <label class="block font-semibold" for="reject-{{ p.id }}">{{ 'Sababta diidmada' if lang == 'so' else 'Rejection reason' }}</label>
+          <textarea id="reject-{{ p.id }}" name="reason" required maxlength="5000" rows="8" class="block w-full rounded-lg border border-slate-300 p-3 text-sm" oninput="this.nextElementSibling.textContent = Array.from(this.value).length + ' / 5000'">{{ p.reject_reason or '' }}</textarea>
+          <p class="text-xs text-slate-500 text-right">{{ (p.reject_reason or '')|length }} / 5000</p>
+          <p class="text-xs text-slate-600">{{ 'Sadarrada waa la ilaalinayaa. **qoraal** wuxuu noqonayaa bold.' if lang == 'so' else 'Line breaks are preserved. Use **text** for bold.' }}</p>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-red-700 text-white font-semibold">{{ 'Kaydi sababta diidmada' if lang == 'so' else 'Save rejection reason' }}</button>
         </form>
-      {% endif %}
+      </details>
       {% if p.is_verified %}
         {{ post_btn(url_for('admin_action', pid=p.id), t('act_unverify'), 'px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50', '', 'action', 'unverify') }}
       {% else %}
@@ -119,13 +124,6 @@
 </main>
 
 <script>
-  function askRejectReason(form) {
-    const r = prompt("Qor sababta loo diiday (tusaale: Waraaqda lahaanshaha ayaa maqan):", "");
-    if (r === null) return false;
-    form.querySelector('input[name="reason"]').value = r.trim();
-    return true;
-  }
-
   const searchEl = document.getElementById('adminSearch');
   const filterEl = document.getElementById('adminFilter');
   function applyAdminFilter() {
