@@ -1,9 +1,3 @@
-
-
-
-
-
-
 """
 EJAR - Real Estate & Land Marketplace (Flask + SQLAlchemy)
 
@@ -100,7 +94,3 @@ def _database_uri():
     if url.startswith("postgres://"):
         url = "postgresql://" + url[len("postgres://"):]
     if url.startswith("postgresql://"):
-
-
-
-
