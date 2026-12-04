@@ -5,4 +5,5 @@ gunicorn>=22.0
 Pillow>=10.3
 psycopg[binary]>=3.2
 cloudinary>=1.40
+
 requests>=2.32.4,<3
