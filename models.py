@@ -1,8 +1,3 @@
-
-
-
-
-
 """
 Database models (Flask-SQLAlchemy).
 
@@ -99,7 +94,60 @@ class Property(db.Model):
         """
         data = {
             "id": self.id,
+            "title": self.title,
+            "description": self.description or "",
+            "price": self.price,
+            "type": self.type,
+            "category": self.category,
+            "city": self.city,
+            "neighborhood": self.neighborhood,
+            "latitude": self.latitude,
+            "longitude": self.longitude,
+            "is_verified": bool(self.is_verified),
+            "created_at": self.created_at,
+            "status": self.status,
+            "images": [img.image_url for img in self.images],
+            "is_favorite": bool(favorite_ids and self.id in favorite_ids),
+        }
+        if private:
+            data["whatsapp_number"] = self.whatsapp_number
+            data["owner_id"] = self.owner_id
+            data["owner_email"] = self.owner.email if self.owner else None
+            data["image_list"] = [{"id": img.id, "url": img.image_url} for img in self.images]
+            data["owner_name"] = self.owner_name or (self.owner.name if self.owner else None)
+            data["owner_role"] = self.owner_role or "Owner"
+            data["ownership_doc"] = self.ownership_doc
+            data["reject_reason"] = self.reject_reason
+        return data
 
 
+# --------------------------------------------------------------------------
+class Image(db.Model):
+    """One photo of a property (table name kept from the first version)."""
+    __tablename__ = "property_images"
+
+    id = db.Column(db.Integer, primary_key=True)
+    property_id = db.Column(db.Integer, db.ForeignKey("properties.id", ondelete="CASCADE"),
+                            nullable=False, index=True)
+    image_url = db.Column(db.Text, nullable=False)
+
+    property = db.relationship("Property", back_populates="images")
 
 
+# --------------------------------------------------------------------------
+class Favorite(db.Model):
+    """A user's saved (hearted) property. One row per user + property."""
+    __tablename__ = "favorites"
+    __table_args__ = (
+        UniqueConstraint("user_id", "property_id", name="uq_favorite_user_property"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"),
+                        nullable=False, index=True)
+    property_id = db.Column(db.Integer, db.ForeignKey("properties.id", ondelete="CASCADE"),
+                            nullable=False, index=True)
+    created_at = db.Column(db.String(19), nullable=False, default=_now)
+
+    user = db.relationship("User", back_populates="favorites")
+    property = db.relationship("Property", back_populates="favorites")
