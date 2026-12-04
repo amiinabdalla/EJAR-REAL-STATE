@@ -34,6 +34,7 @@
         <a href="{{ url_for('set_lang', code='so' if lang == 'en' else 'en') }}"
            class="border border-white/30 rounded-lg px-3 py-1.5 hover:bg-white/10 transition">{{ 'Soomaali' if lang == 'en' else 'English' }}</a>
         {% if current_user %}
+          {% include "_notifications.html" %}
           <a href="{{ url_for('my_favorites') }}" class="px-3 py-1.5 rounded-lg hover:bg-white/10 transition">❤ {{ t('nav_favorites') }}</a>
           <a href="{{ url_for('dashboard') }}" class="px-3 py-1.5 rounded-lg hover:bg-white/10 transition">{{ t('nav_dashboard') }}</a>
           {% if current_user.is_admin %}
@@ -120,6 +121,7 @@
 
   <script>window.FAV_T = {{ {'add': t('fav_add'), 'remove': t('fav_remove')}|tojson }};</script>
   <script src="{{ url_for('static', filename='favorites.js') }}?v=1"></script>
+  {% if current_user %}<script src="{{ url_for('static', filename='notifications.js') }}" defer></script>{% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>
