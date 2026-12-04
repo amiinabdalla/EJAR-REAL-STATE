@@ -1,192 +1,106 @@
-# --------------------------------------------------------------------------
-# Owner area: dashboard, add, edit, delete, close/reopen
-# --------------------------------------------------------------------------
-@app.route("/dashboard")
-@login_required
-def dashboard():
-    props = db.session.scalars(
-        select(Property).where(Property.owner_id == g.user.id)
-        .options(selectinload(Property.images)).order_by(Property.id.desc())).all()
-    return render_template("dashboard.html", props=[p.to_dict(private=True) for p in props])
 
 
-@app.route("/add", methods=["GET", "POST"])
-@app.route("/add/", methods=["GET", "POST"])
-@app.route("/add-property", methods=["GET", "POST"])
-@app.route("/add_property", methods=["GET", "POST"])
-@login_required
-def add_property():
-    form = {"whatsapp_number": g.user.phone or "", "owner_name": g.user.name or ""}
-    if request.method == "POST":
-        form = request.form.to_dict()
-        is_admin = bool(g.user.is_admin)
-        data, errors = parse_property_form(request.form, is_admin)
-        files = [f for f in request.files.getlist("images") if f and f.filename]
-        doc_file = request.files.get("ownership_doc")
-        if len(files) > MAX_IMAGES:
-            errors.append("e_images_count")
-        urls = []
-        doc_ref = None
-        if not errors:
-            try:
-                urls = save_images(files)
-                doc_ref = save_ownership_doc(doc_file)
-            except ImageError as e:
-                for u in urls:
-                    remove_upload(u)
-                errors.append(e.key)
-        if errors:
-            for e in errors:
-                flash_t(e)
-        else:
-            prop = Property(owner_id=g.user.id,
-                            status="approved" if is_admin else "pending",
-                            is_verified=data["is_verified"],
-                            ownership_doc=doc_ref)
-            _apply_form(prop, data)
-            prop.images = [Image(image_url=u) for u in urls]
-            db.session.add(prop)
-            commit_or_cleanup(urls, doc_ref)
-            flash_t("flash_added" if is_admin else "flash_added_pending", "success")
-            return redirect(url_for("dashboard"))
-    return render_template("add_property.html", form=form, editing=False,
-                           images=[], pid=None)
 
 
-@app.route("/edit/<int:pid>", methods=["GET", "POST"])
-@login_required
-def edit_property(pid):
-    prop = get_property_or_404(pid)
-    if not can_manage(prop):
-        abort(403)
-    is_admin = bool(g.user.is_admin)
-    form = _form_values(prop)
-    if request.method == "POST":
-        form = request.form.to_dict()
-        data, errors = parse_property_form(request.form, is_admin)
-        existing = {img.id: img for img in prop.images}
-        to_delete = {int(raw) for raw in request.form.getlist("delete_image")
-                     if raw.isdigit() and int(raw) in existing}
-        files = [f for f in request.files.getlist("images") if f and f.filename]
-        doc_file = request.files.get("ownership_doc")
-        if len(existing) - len(to_delete) + len(files) > MAX_IMAGES:
-            errors.append("e_images_count")
-        urls = []
-        new_doc_ref = None
-        if not errors:
-            try:
-                urls = save_images(files)
-                new_doc_ref = save_ownership_doc(doc_file)
-            except ImageError as e:
-                for u in urls:
-                    remove_upload(u)
-                errors.append(e.key)
-        if errors:
-            for e in errors:
-                flash_t(e)
-        else:
-            _apply_form(prop, data)
-            old_doc = prop.ownership_doc
-            if new_doc_ref:
-                prop.ownership_doc = new_doc_ref
-            if is_admin:
-                prop.is_verified = data["is_verified"]
-            elif prop.status != "closed":
-                prop.status = "pending"
-                prop.is_verified = False
-            removed_urls = []
-            for img_id in to_delete:
-                removed_urls.append(existing[img_id].image_url)
-                prop.images.remove(existing[img_id])
-            for url in urls:
-                prop.images.append(Image(image_url=url))
-            commit_or_cleanup(urls, new_doc_ref)
-            for url in removed_urls:
-                remove_upload(url)
-            if new_doc_ref and old_doc:
-                remove_ownership_doc(old_doc)
-            flash_t("flash_updated", "success")
-            return redirect(url_for("admin") if is_admin else url_for("dashboard"))
-    gallery = [{"id": img.id, "url": img.image_url} for img in prop.images]
-    return render_template("add_property.html", form=form, editing=True,
-                           images=gallery, pid=pid)
 
 
-@app.route("/delete/<int:pid>", methods=["POST"])
-@login_required
-def delete_property(pid):
-    prop = get_property_or_404(pid)
-    if not can_manage(prop):
-        abort(403)
-    urls = [img.image_url for img in prop.images]
-    doc_ref = prop.ownership_doc
-    db.session.delete(prop)                      # cascades images + favorites
-    db.session.commit()
-    for url in urls:
-        remove_upload(url)
-    remove_ownership_doc(doc_ref)
-    flash_t("flash_deleted", "success")
-    back = request.form.get("back")
-    return redirect(back if back in (url_for("admin"), url_for("dashboard"))
-                    else url_for("dashboard"))
+"""
+EJAR - Real Estate & Land Marketplace (Flask + SQLAlchemy)
 
+Local:   python app.py                 -> http://127.0.0.1:5000
+Render:  gunicorn app:app --workers 1 --threads 4   (see render.yaml)
 
-@app.route("/status/<int:pid>", methods=["POST"])
-@login_required
-def change_status(pid):
-    prop = get_property_or_404(pid)
-    if not can_manage(prop):
-        abort(403)
-    action = request.form.get("action")
-    if action == "close" and prop.status == "approved":
-        prop.status = "closed"
-    elif action == "reopen" and prop.status == "closed":
-        prop.status = "approved" if g.user.is_admin else "pending"
-        if not g.user.is_admin:
-            prop.is_verified = False
-    else:
-        abort(400)
-    db.session.commit()
-    flash_t("flash_status", "success")
-    return redirect(url_for("dashboard"))
+Storage modes (chosen automatically from environment variables):
+  DATABASE_URL    set -> PostgreSQL (production)   | not set -> SQLite file (local)
+  CLOUDINARY_URL  set -> photos on Cloudinary      | not set -> photos in ./uploads
 
+Models live in models.py:  User, Property, Image (one-to-many), Favorite.
+"""
+import io
+import math
+import os
+import re
+import secrets
+import sqlite3
+import time
+import uuid
+import requests
+from collections import defaultdict, deque
+from functools import wraps
+
+from flask import (Flask, Response, abort, flash, g, jsonify, redirect,
+                   render_template, request, send_from_directory, session,
+                   url_for)
+from PIL import Image as PILImage
+from PIL import ImageOps
+from sqlalchemy import case, event, func, inspect, or_, select, text
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import selectinload
+from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
+
+from i18n import JS_KEYS, LANGS, tr
+from models import Favorite, Image, Property, User, db
 
 # --------------------------------------------------------------------------
-# Admin (approve / reject / verified toggle)
+# Configuration (everything sensitive comes from environment variables)
 # --------------------------------------------------------------------------
-@app.route("/admin")
-@admin_required
-def admin():
-    props = db.session.scalars(
-        select(Property)
-        .options(selectinload(Property.images), selectinload(Property.owner))
-        .order_by(case((Property.status == "pending", 0), else_=1), Property.id.desc())).all()
-    rows = [p.to_dict(private=True) for p in props]
-    return render_template("admin.html", props=rows,
-                           pending=[r for r in rows if r["status"] == "pending"])
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+IS_PROD = bool(os.environ.get("RENDER"))          # Render sets RENDER=true
+
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+USE_PG = bool(DATABASE_URL)
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_SECRET_KEY = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+USE_SUPABASE = bool(SUPABASE_URL and SUPABASE_SECRET_KEY)
+if bool(SUPABASE_URL) != bool(SUPABASE_SECRET_KEY):
+    raise RuntimeError("Configure both SUPABASE_URL and SUPABASE_SECRET_KEY")
+if USE_SUPABASE and not re.fullmatch(r"https://[a-z0-9]+\.supabase\.co", SUPABASE_URL):
+    raise RuntimeError("SUPABASE_URL must be the HTTPS project URL")
+if IS_PROD and not USE_SUPABASE:
+    raise RuntimeError("Supabase Storage configuration required on Render")
+USE_CLOUD = not USE_SUPABASE and bool(os.environ.get("CLOUDINARY_URL", "").strip())
+MAX_FILE_BYTES = 5 * 1024 * 1024
+PHOTO_BUCKET = "property-images"
+DOC_BUCKET = "ownership-documents"
+DOC_PREFIX = "supabase:"
 
 
-@app.route("/admin/action/<int:pid>", methods=["POST"])
-@admin_required
-def admin_action(pid):
-    prop = get_property_or_404(pid)
-    action = request.form.get("action")
-    if action == "approve":
-        prop.status = "approved"
-        prop.reject_reason = None
-    elif action == "reject":
-        prop.status = "rejected"
-        reason = (request.form.get("reason") or "").strip()
-        prop.reject_reason = reason[:300] if reason else None
-    elif action == "verify":
-        prop.is_verified = True
-    elif action == "unverify":
-        prop.is_verified = False
-    else:
-        abort(400)
-    db.session.commit()
-    flash_t("flash_status", "success")
-    return redirect(url_for("admin"))
+if USE_CLOUD:
+    import cloudinary
+    import cloudinary.uploader
+    cloudinary.config(secure=True)      # credentials are read from CLOUDINARY_URL
 
-@app.route("/admin/doc/<int:pid>")
-@admin_required
+# DATA_DIR is only used in local mode (SQLite file + ./uploads folder).
+DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
+DB_PATH = os.path.join(DATA_DIR, "bosaso_realestate.db")
+UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
+PRIVATE_DOC_DIR = os.path.join(DATA_DIR, "private_docs")
+os.makedirs(PRIVATE_DOC_DIR, exist_ok=True)
+ALLOWED_DOC_EXT = {"pdf", "jpg", "jpeg", "png"}
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+BRAND_NAME = os.environ.get("BRAND_NAME", "EJAR")
+# Optional: official Google Maps layers (needs a billing-enabled key, see README)
+GOOGLE_MAPS_KEY = os.environ.get("GOOGLE_MAPS_API_KEY", "").strip()
+# Optional: Google "Maps Embed API" key for the Google Maps tab on listing pages.
+# The Embed API is free with no usage cap, but Google still requires a key from a
+# billing-enabled Cloud project. Restrict the key to the Maps Embed API + your domain.
+GOOGLE_EMBED_KEY = os.environ.get("GOOGLE_EMBED_API_KEY", "").strip()
+ADMIN_WHATSAPP = re.sub(r"\D", "", os.environ.get("ADMIN_WHATSAPP", "252904661683"))
+
+
+def _database_uri():
+    url = DATABASE_URL
+    if not url:
+        return "sqlite:///" + DB_PATH
+    # Render / Heroku style URLs -> SQLAlchemy + psycopg 3
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+
+
+
+
