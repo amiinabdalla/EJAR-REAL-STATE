@@ -19,7 +19,6 @@ import sqlite3
 import time
 import uuid
 import requests
-from collections import defaultdict, deque
 from functools import wraps
 from markupsafe import Markup, escape
 
@@ -39,6 +38,7 @@ from werkzeug.utils import secure_filename
 from i18n import JS_KEYS, LANGS, tr
 from models import Favorite, Image, Property, User, db
 from admin_features import record, suspended, send_pending_email, snapshot, activity_rows, register_routes
+from security import rate_limited, record_event, register_security, client_ip
 
 # --------------------------------------------------------------------------
 # Configuration (everything sensitive comes from environment variables)
@@ -321,7 +321,7 @@ def init_db():
     with app.app_context():
         db.create_all()          # creates missing tables only (e.g. favorites)
         if USE_PG:
-            for table in ("ejar_activity", "ejar_notifications", "ejar_suspended_accounts"):
+            for table in ("ejar_activity", "ejar_notifications", "ejar_suspended_accounts", "ejar_security_events", "ejar_auth_limits", "ejar_security_throttle"):
                 db.session.execute(text(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY"))
             db.session.commit()
         _ensure_columns()
@@ -441,20 +441,6 @@ def admin_required(view):
             abort(403)
         return view(*a, **kw)
     return wrapper
-
-
-_attempts = defaultdict(deque)
-
-
-def rate_limited(key, limit=5, window=900):
-    now = time.time()
-    q = _attempts[key]
-    while q and now - q[0] > window:
-        q.popleft()
-    if len(q) >= limit:
-        return True
-    q.append(now)
-    return False
 
 
 def safe_next(target, default=None):
@@ -974,7 +960,7 @@ def register():
     form = {}
     if request.method == "POST":
         form = request.form.to_dict()
-        if rate_limited("auth:" + (request.remote_addr or "")):
+        if rate_limited("auth:" + client_ip()):
             flash_t("e_rate")
             return render_template("register.html", form=form), 429
         errors = []
@@ -1022,7 +1008,7 @@ def login():
     form = {}
     if request.method == "POST":
         form = request.form.to_dict()
-        if rate_limited("auth:" + (request.remote_addr or "")):
+        if rate_limited("auth:" + client_ip()):
             flash_t("e_rate")
             return render_template("login.html", form=form), 429
         email = form.get("email", "").strip().lower()
@@ -1033,6 +1019,7 @@ def login():
             session.permanent = True
             flash_t("flash_logged_in", "success")
             return redirect(safe_next(request.args.get("next") or form.get("next")))
+        record_event("failed_login", "low", "Credentials rejected", notify=False)
         flash_t("e_login")
     return render_template("login.html", form=form)
 
@@ -1080,6 +1067,8 @@ def add_property():
             except ImageError as e:
                 for u in urls:
                     remove_upload(u)
+                if e.key != "e_images_upload":
+                    record_event("invalid_upload", "medium", "Upload rejected")
                 errors.append(e.key)
         if errors:
             for e in errors:
@@ -1137,6 +1126,8 @@ def edit_property(pid):
             except ImageError as e:
                 for u in urls:
                     remove_upload(u)
+                if e.key != "e_images_upload":
+                    record_event("invalid_upload", "medium", "Upload rejected")
                 errors.append(e.key)
         if errors:
             for e in errors:
@@ -1320,6 +1311,7 @@ def err500(_e):
 
 
 register_routes(app, admin_required, login_required)
+register_security(app, admin_required)
 
 # Create tables / admin / samples on import so gunicorn works too.
 init_db()
