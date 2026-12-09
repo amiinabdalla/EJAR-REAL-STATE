@@ -446,7 +446,7 @@ def admin_required(view):
 _attempts = defaultdict(deque)
 
 
-def rate_limited(key, limit=10, window=600):
+def rate_limited(key, limit=5, window=900):
     now = time.time()
     q = _attempts[key]
     while q and now - q[0] > window:
