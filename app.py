@@ -38,7 +38,8 @@ from werkzeug.utils import secure_filename
 from i18n import JS_KEYS, LANGS, tr
 from models import Favorite, Image, Property, User, db
 from admin_features import record, suspended, send_pending_email, snapshot, activity_rows, register_routes
-from security import rate_limited, record_event, register_security, client_ip
+from security import (rate_limited, record_event, register_security, client_ip,
+                      login_limited, reset_login_limit)
 
 # --------------------------------------------------------------------------
 # Configuration (everything sensitive comes from environment variables)
@@ -960,7 +961,7 @@ def register():
     form = {}
     if request.method == "POST":
         form = request.form.to_dict()
-        if rate_limited("auth:" + client_ip()):
+        if rate_limited("register:" + client_ip()):
             flash_t("e_rate")
             return render_template("register.html", form=form), 429
         errors = []
@@ -1008,12 +1009,13 @@ def login():
     form = {}
     if request.method == "POST":
         form = request.form.to_dict()
-        if rate_limited("auth:" + client_ip()):
+        email = form.get("email", "").strip().lower()
+        if login_limited(email):
             flash_t("e_rate")
             return render_template("login.html", form=form), 429
-        email = form.get("email", "").strip().lower()
         user = db.session.scalar(select(User).where(User.email == email))
         if user and not suspended(user) and check_password_hash(user.password_hash, form.get("password", "")):
+            reset_login_limit(email)
             session.clear()
             session["user_id"] = user.id
             session.permanent = True
