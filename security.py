@@ -1,4 +1,5 @@
 """Server-side security events and durable fixed-window authentication limits."""
+import hashlib
 import ipaddress
 import time
 from datetime import datetime, timezone
@@ -57,6 +58,29 @@ def rate_limited(key, limit=5, window=900):
     with db.engine.begin() as conn:
         count = bump(conn, AuthLimit, key, window, now)
     return count > limit
+
+
+def login_account_key(email):
+    # Same key for the same normalized email, regardless of proxy/IP.
+    digest = hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
+    return "login:account:" + digest
+
+
+def login_limited(email):
+    # Separate source and account limits. A higher source ceiling avoids
+    # locking all customers behind a shared NAT/proxy after five requests.
+    now = int(time.time())
+    with db.engine.begin() as conn:
+        source_count = bump(conn, AuthLimit, "login:ip:" + client_ip(), 900, now)
+        if source_count > 30:
+            return True
+        return bump(conn, AuthLimit, login_account_key(email), 900, now) > 5
+
+
+def reset_login_limit(email):
+    # Successful authentication clears only the account counter, not IP abuse protection.
+    with db.engine.begin() as conn:
+        conn.execute(delete(AuthLimit).where(AuthLimit.key == login_account_key(email)))
 
 
 def record_event(kind, severity, outcome, notify=True):
