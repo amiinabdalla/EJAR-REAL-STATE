@@ -131,7 +131,7 @@ def register_security(app, admin_required):
             record_event('invalid_request', 'medium', 'Request rejected (400)', notify=False)
         if g.get('security_email'):
             import os, requests
-            key, sender, target = (os.getenv(k, '').strip() for k in ('RESEND_API_KEY','EMAIL_FROM','ADMIN_EMAIL'))
+           key, sender, target = (os.getenv(k, '').strip() for k in ('RESEND_API_KEY','EMAIL_FROM','SECURITY_ALERT_EMAIL'))
             if all((key,sender,target)):
                 try:
                     requests.post('https://api.resend.com/emails', headers={'Authorization':'Bearer '+key},
