@@ -40,6 +40,7 @@
           {% if current_user.is_admin %}
             <a href="{{ url_for('admin') }}" class="px-3 py-1.5 rounded-lg hover:bg-white/10 transition">{{ t('nav_admin') }}</a>
           {% endif %}
+          <a href="{{ url_for('change_password') }}" class="px-3 py-1.5 rounded-lg hover:bg-white/10 transition">{{ t('change_title') }}</a>
           <form method="post" action="{{ url_for('logout') }}" class="inline">
             <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
             <button class="px-3 py-1.5 rounded-lg hover:bg-white/10 transition">{{ t('nav_logout') }}</button>
