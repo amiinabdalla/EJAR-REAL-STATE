@@ -40,6 +40,8 @@ from models import Favorite, Image, Property, User, db
 from admin_features import record, suspended, send_pending_email, snapshot, activity_rows, register_routes
 from security import (rate_limited, record_event, register_security, client_ip,
                       login_limited, reset_login_limit)
+from password_features import register_password_routes, set_session_identity, valid_session_identity
+from password_tokens import trusted_origin
 
 # --------------------------------------------------------------------------
 # Configuration (everything sensitive comes from environment variables)
@@ -105,6 +107,9 @@ app = Flask(__name__)
 if IS_PROD and not os.environ.get("SECRET_KEY", "").strip():
     raise RuntimeError("SECRET_KEY required on Render")
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config["PASSWORD_PUBLIC_ORIGIN"] = trusted_origin(
+    os.environ.get("PUBLIC_BASE_URL") or os.environ.get("RENDER_EXTERNAL_URL") or
+    ("https://ejar-real-state.onrender.com" if IS_PROD else "http://127.0.0.1:5000"), IS_PROD)
 app.config.update(
     MAX_CONTENT_LENGTH=24 * 1024 * 1024,           # max request size (24 MB)
     SESSION_COOKIE_HTTPONLY=True,
@@ -277,7 +282,6 @@ def _ensure_columns():
 def _ensure_admin():
     email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
     password = os.environ.get("ADMIN_PASSWORD", "")
-    explicit = bool(password)
     if not IS_PROD and not password:      # local development convenience only
         email = email or "admin@bosaso.local"
         password = "admin123"
@@ -292,8 +296,7 @@ def _ensure_admin():
                                 password_hash=generate_password_hash(password)))
         else:
             user.is_admin = True
-            if explicit:                  # env var is the source of truth
-                user.password_hash = generate_password_hash(password)
+            # Existing password is authoritative; do not undo password changes on restart.
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
@@ -405,8 +408,9 @@ def load_user_and_check_csrf():
     uid = session.get("user_id")
     if uid:
         g.user = db.session.get(User, uid)
-        if g.user is None or suspended(g.user):
+        if g.user is None or suspended(g.user) or not valid_session_identity(g.user):
             session.pop("user_id", None)
+            session.pop("auth_stamp", None)
             g.user = None
     if request.method == "POST":
         token = session.get("_csrf", "")
@@ -995,7 +999,7 @@ def register():
                 flash_t("e_email_taken")
                 return render_template("register.html", form=form)
             session.clear()
-            session["user_id"] = user.id
+            set_session_identity(user)
             session.permanent = True
             flash_t("flash_welcome", "success")
             return redirect(safe_next(request.args.get("next")))
@@ -1017,7 +1021,7 @@ def login():
         if user and not suspended(user) and check_password_hash(user.password_hash, form.get("password", "")):
             reset_login_limit(email)
             session.clear()
-            session["user_id"] = user.id
+            set_session_identity(user)
             session.permanent = True
             flash_t("flash_logged_in", "success")
             return redirect(safe_next(request.args.get("next") or form.get("next")))
@@ -1314,6 +1318,7 @@ def err500(_e):
 
 register_routes(app, admin_required, login_required)
 register_security(app, admin_required)
+register_password_routes(app, login_required, flash_t, current_lang, EMAIL_RE)
 
 # Create tables / admin / samples on import so gunicorn works too.
 init_db()
