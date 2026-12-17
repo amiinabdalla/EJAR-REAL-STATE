@@ -4,6 +4,25 @@ LANGS = ("en", "so")
 
 # key: (English, Somali)
 _T = {
+    'forgot_password': ('Forgot password?', 'Ma illowday erayga sirta ah?'),
+    'forgot_title': ('Forgot Password', 'Erayga sirta ah ee la illoobay'),
+    'forgot_intro': ('Enter the email registered to your account.', 'Geli email-ka aad ku diiwaangashan tahay.'),
+    'password_send_link': ('Send reset link', 'Dir link-ga dib u dejinta'),
+    'reset_title': ('Reset Password', 'Dib u deji erayga sirta ah'),
+    'change_title': ('Change Password', 'Beddel erayga sirta ah'),
+    'password_current': ('Current password', 'Erayga sirta ah ee hadda'),
+    'password_new': ('New password', 'Erayga sirta ah ee cusub'),
+    'password_confirm': ('Confirm new password', 'Xaqiiji erayga sirta ah ee cusub'),
+    'password_save': ('Save password', 'Kaydi erayga sirta ah'),
+    'password_back_login': ('Back to login', 'Ku noqo bogga gelitaanka'),
+    'password_reset_requested': ('If the email is registered and eligible, a reset link will be sent. Check your inbox and spam folder.', 'Haddii email-ku diiwaangashan yahay oo uu u qalmo, link ayaa laguu soo diri doonaa. Hubi inbox iyo spam.'),
+    'password_invalid_link': ('This link is invalid or has expired. Request a new link.', 'Link-gan ma shaqaynayo ama wuu dhacay. Codso link cusub.'),
+    'password_requirements': ('Use 8–200 characters and matching passwords.', 'Isticmaal 8–200 xaraf, labada eray sirna ha isku mid noqdaan.'),
+    'password_reset_done': ('Password reset successfully. Please log in.', 'Erayga sirta ah waa la beddelay. Fadlan gal.'),
+    'password_change_done': ('Password changed successfully. Please log in again.', 'Erayga sirta ah waa la beddelay. Fadlan dib u gal.'),
+    'password_wrong_current': ('Current password is incorrect.', 'Erayga sirta ah ee hadda waa khalad.'),
+    'password_different': ('Choose a different new password.', 'Dooro eray sir cusub oo ka duwan kii hore.'),
+    'password_open_link': ('Open the reset link from your email. The link expires after 15 minutes.', 'Fur link-ga email-kaaga ku jira. Wuxuu dhacayaa 15 daqiiqo kadib.'),
     # navigation / layout
     "nav_add": ("Add Property", "Ku dar Liis"),
     "nav_dashboard": ("My Listings", "Liisaskayga"),
