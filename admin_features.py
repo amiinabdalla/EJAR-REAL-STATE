@@ -58,7 +58,7 @@ def record(kind, message, prop=None, owner=False, admins=True, email=False, acto
 def send_pending_email():
     messages = g.get('ejar_email_queue', [])
     g.ejar_email_queue = []
-    key, sender, target = (os.getenv(k, '').strip() for k in ('RESEND_API_KEY','EMAIL_FROM','ADMIN_EMAIL'))
+    key, sender, target = (os.getenv(k, '').strip() for k in ('RESEND_API_KEY','EMAIL_FROM','SECURITY_ALERT_EMAIL'))
     if not messages or not all((key, sender, target)):
         return
     try:
