@@ -42,6 +42,7 @@ from security import (rate_limited, record_event, register_security, client_ip,
                       login_limited, reset_login_limit)
 from password_features import register_password_routes, set_session_identity, valid_session_identity
 from password_tokens import trusted_origin
+from property_v6 import (FORM_FIELDS, parse_details, migration_statements, applicable, location_changed)
 
 # --------------------------------------------------------------------------
 # Configuration (everything sensitive comes from environment variables)
@@ -277,6 +278,12 @@ def _ensure_columns():
             "ALTER TABLE properties ADD COLUMN reject_reason TEXT"))
         db.session.commit()
         print("[info] Added 'reject_reason' column.")
+    # V6 migration: additive only, no changes to existing listing values.
+    cols = {c["name"] for c in inspect(db.engine).get_columns("properties")}
+    with db.engine.begin() as conn:
+        for statement in migration_statements(cols, postgres=USE_PG):
+            conn.execute(text(statement))
+
 
 
 def _ensure_admin():
@@ -303,7 +310,7 @@ def _ensure_admin():
 
 
 def _seed_samples():
-    if os.environ.get("SEED_SAMPLES", "1") == "0":
+    if os.environ.get("SEED_SAMPLES", "0") == "0":
         return
     if db.session.scalar(select(func.count(Property.id))):
         return
@@ -385,6 +392,7 @@ def inject_globals():
         cities=list(CITIES),
         city_centers={name: c for name, c in CITIES.items() if c},
         areas_by_city=NEIGHBORHOODS_BY_CITY,
+        property_applicable=applicable,
         puntland_center=PUNTLAND_CENTER,
         puntland_zoom=PUNTLAND_ZOOM,
         google_maps_key=GOOGLE_MAPS_KEY,
@@ -520,6 +528,21 @@ def build_property_query(args, only_approved=True):
     if high is not None:
         query = query.where(Property.price <= high)
 
+    bedrooms = _number(args.get("min_bedrooms"))
+    if bedrooms is not None and 0 <= bedrooms <= 100:
+        query = query.where(Property.bedrooms >= bedrooms)
+    min_size = _number(args.get("min_size"))
+    if min_size is not None and min_size > 0:
+        query = query.where(Property.size_m2 >= min_size)
+    furnishing = args.get("furnishing")
+    if furnishing in ("furnished", "unfurnished", "semi_furnished"):
+        query = query.where(Property.furnishing == furnishing)
+    availability = args.get("availability")
+    if availability in ("available", "from_date", "occupied"):
+        query = query.where(Property.availability == availability)
+    if args.get("verified_location") == "1":
+        query = query.where(Property.location_verified_at.is_not(None))
+
     term = (args.get("q") or "").strip()
     if term:
         pattern = _like(term[:100])
@@ -527,7 +550,9 @@ def build_property_query(args, only_approved=True):
             Property.title.ilike(pattern, escape="\\"),
             Property.description.ilike(pattern, escape="\\"),
             Property.neighborhood.ilike(pattern, escape="\\"),
-            Property.city.ilike(pattern, escape="\\")))
+            Property.city.ilike(pattern, escape="\\"),
+            Property.street_name.ilike(pattern, escape="\\"),
+            Property.nearby_landmarks.ilike(pattern, escape="\\")))
 
     return query.order_by(Property.is_verified.desc(), Property.created_at.desc(),
                           Property.id.desc())
@@ -799,6 +824,10 @@ def parse_property_form(form, is_admin):
         errors.append("e_whatsapp")
     data["whatsapp_number"] = wa
 
+    details, invalid_fields = parse_details(form, data["category"], data["type"])
+    data.update(details)
+    if invalid_fields:
+        errors.append("e_property_details")
     data["is_verified"] = bool(is_admin and form.get("is_verified"))
     return data, errors
 
@@ -814,13 +843,16 @@ def _form_values(prop):
         "neighborhood": prop.neighborhood, "latitude": prop.latitude,
         "longitude": prop.longitude, "whatsapp_number": prop.whatsapp_number,
         "is_verified": "1" if prop.is_verified else "",
+        **{field: getattr(prop, field) if getattr(prop, field) is not None else "" for field in FORM_FIELDS},
     }
 
 
 def _apply_form(prop, data):
+    if location_changed(prop, data):
+        prop.location_verified_at = None
     for field in ("title", "description", "price", "type", "category", "city",
                   "neighborhood", "latitude", "longitude", "whatsapp_number",
-                  "owner_name", "owner_role"):
+                  "owner_name", "owner_role", *FORM_FIELDS):
         setattr(prop, field, data[field])
 
 
@@ -1251,9 +1283,19 @@ def admin_action(pid):
         prop.is_verified = True
     elif action == "unverify":
         prop.is_verified = False
+    elif action == "verify_location":
+        # This is an explicit staff confirmation, not automatic GPS proof.
+        from datetime import datetime, timezone
+        prop.location_verified_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    elif action == "unverify_location":
+        prop.location_verified_at = None
+    elif action == "close":
+        prop.status = "closed"
+
     else:
         abort(400)
-    labels = {"approve": "approved", "reject": "rejected", "verify": "verified", "unverify": "verification removed"}
+    labels = {"approve": "approved", "reject": "rejected", "verify": "verified", "unverify": "verification removed", "verify_location": "location checked by EJAR",
+              "unverify_location": "location verification removed", "close": "closed"}
     record("moderation_" + action, f"Your property {prop.title}: {labels[action]}", prop, owner=True, admins=False)
     db.session.commit()
     flash_t("flash_status", "success")
