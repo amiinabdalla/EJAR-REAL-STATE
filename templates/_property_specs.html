@@ -1,0 +1,25 @@
+<div class="bg-white rounded-xl shadow p-5 mt-4">
+  <h2 class="font-bold text-lg mb-4">{{ t('property_details_v6') }}</h2>
+  {% set ns = namespace(count=0) %}
+  <dl class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+    {% for key, icon, unit in [('bedrooms','🛏',''),('bathrooms','🚿',''),('living_rooms','🛋',''),('size_m2','▧',' m²'),('floors','▤',''),('floor_number','▤',''),('land_length_m','↔',' m'),('land_width_m','↕',' m'),('parking_spaces','🚗',''),('rental_deposit','💵','')] %}
+      {% if p[key] is not none and property_applicable(key,p.category,p.type) %}
+        {% set ns.count = ns.count + 1 %}
+        <div class="rounded-xl bg-slate-50 border border-slate-100 p-3">
+          <dt class="text-xs text-slate-600">{{ icon }} {{ t(key) }}</dt>
+          <dd class="text-lg font-bold text-slate-900 mt-1">{{ ('$' if key == 'rental_deposit' else '') ~ ('%g'|format(p[key])) ~ unit }}</dd>
+        </div>
+      {% endif %}
+    {% endfor %}
+    {% for key,icon in [('furnishing','🛋'),('electricity','⚡'),('water','💧'),('availability','📅')] %}
+      {% if p[key] and property_applicable(key,p.category,p.type) %}
+        {% set ns.count = ns.count + 1 %}
+        <div class="rounded-xl bg-slate-50 border border-slate-100 p-3">
+          <dt class="text-xs text-slate-600">{{ icon }} {{ t(key) }}</dt>
+          <dd class="text-sm font-bold text-slate-900 mt-1">{{ t('choice_' ~ p[key]) }}{% if key == 'availability' and p[key] == 'from_date' and p.available_from %}<span class="block">{{ p.available_from }}</span>{% endif %}</dd>
+        </div>
+      {% endif %}
+    {% endfor %}
+  </dl>
+  {% if ns.count == 0 %}<p class="text-sm text-slate-500">{{ t('no_details_v6') }}</p>{% endif %}
+</div>
