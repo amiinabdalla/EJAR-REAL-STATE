@@ -1,0 +1,25 @@
+<section class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+  <h2 class="text-base font-bold text-slate-900">{{ t('property_details_v6') }}</h2>
+  <p class="text-xs text-slate-500">{{ t('details_optional') }}</p>
+  <div class="grid grid-cols-2 gap-3">
+    {% for name, step, low, high in [('bedrooms','1',0,100),('bathrooms','1',0,100),('living_rooms','1',0,100),('size_m2','0.01',0.01,100000000),('floors','1',1,200),('floor_number','1',0,200),('land_length_m','0.01',0.01,100000),('land_width_m','0.01',0.01,100000),('parking_spaces','1',0,10000),('rental_deposit','0.01',0,1000000000)] %}
+      <div data-detail-field="{{ name }}">
+        <label for="detail-{{ name }}" class="block text-xs font-semibold text-slate-700 mb-1">{{ t(name) }}</label>
+        <input id="detail-{{ name }}" name="{{ name }}" type="number" step="{{ step }}" min="{{ low }}" max="{{ high }}" value="{{ form.get(name, '') }}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+      </div>
+    {% endfor %}
+    {% for name, choices in [('furnishing',['furnished','unfurnished','semi_furnished']),('electricity',['available','not_available']),('water',['available','not_available']),('availability',['available','from_date','occupied'])] %}
+      <div data-detail-field="{{ name }}">
+        <label for="detail-{{ name }}" class="block text-xs font-semibold text-slate-700 mb-1">{{ t(name) }}</label>
+        <select id="detail-{{ name }}" name="{{ name }}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+          <option value="">{{ t('unknown_v6') }}</option>
+          {% for value in choices %}<option value="{{ value }}" {{ 'selected' if form.get(name) == value }}>{{ t('choice_' ~ value) }}</option>{% endfor %}
+        </select>
+      </div>
+    {% endfor %}
+    <div data-detail-field="available_from" class="col-span-2">
+      <label for="detail-available_from" class="block text-xs font-semibold text-slate-700 mb-1">{{ t('available_from') }}</label>
+      <input id="detail-available_from" name="available_from" type="date" value="{{ form.get('available_from', '') }}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+    </div>
+  </div>
+</section>
