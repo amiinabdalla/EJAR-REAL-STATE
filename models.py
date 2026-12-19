@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import Integer, TypeDecorator, UniqueConstraint
 from flask_sqlalchemy import SQLAlchemy
+from property_v6 import FORM_FIELDS
 
 db = SQLAlchemy()
 
@@ -79,6 +80,24 @@ class Property(db.Model):
     owner_name = db.Column(db.String(120), nullable=True)
     owner_role = db.Column(db.String(30), nullable=False, default="Owner", server_default="Owner")
     ownership_doc = db.Column(db.String(255), nullable=True)
+    bedrooms = db.Column(db.Integer, nullable=True)
+    bathrooms = db.Column(db.Integer, nullable=True)
+    living_rooms = db.Column(db.Integer, nullable=True)
+    size_m2 = db.Column(db.Float, nullable=True)
+    floors = db.Column(db.Integer, nullable=True)
+    floor_number = db.Column(db.Integer, nullable=True)
+    land_length_m = db.Column(db.Float, nullable=True)
+    land_width_m = db.Column(db.Float, nullable=True)
+    parking_spaces = db.Column(db.Integer, nullable=True)
+    furnishing = db.Column(db.String(20), nullable=True)
+    electricity = db.Column(db.String(20), nullable=True)
+    water = db.Column(db.String(20), nullable=True)
+    availability = db.Column(db.String(20), nullable=True)
+    available_from = db.Column(db.String(10), nullable=True)
+    rental_deposit = db.Column(db.Float, nullable=True)
+    street_name = db.Column(db.String(120), nullable=True)
+    nearby_landmarks = db.Column(db.String(500), nullable=True)
+    location_verified_at = db.Column(db.String(19), nullable=True)
     owner = db.relationship("User", back_populates="properties")
     # One-to-many: a property has many images
     images = db.relationship("Image", back_populates="property",
@@ -109,7 +128,10 @@ class Property(db.Model):
             "images": [img.image_url for img in self.images],
             "is_favorite": bool(favorite_ids and self.id in favorite_ids),
         }
+        data.update({field: getattr(self, field) for field in FORM_FIELDS})
+        data["location_verified"] = bool(self.location_verified_at)
         if private:
+            data["location_verified_at"] = self.location_verified_at
             data["whatsapp_number"] = self.whatsapp_number
             data["owner_id"] = self.owner_id
             data["owner_email"] = self.owner.email if self.owner else None
