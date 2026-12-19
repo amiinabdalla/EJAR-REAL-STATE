@@ -44,13 +44,13 @@
       <div class="grid grid-cols-3 gap-3">
         <div>
           <label class="block text-sm font-semibold mb-1">{{ t('filter_type') }} *</label>
-          <select name="type" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+          <select id="listing-purpose" name="type" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
             {% for x in ['Rent', 'Sale'] %}<option value="{{ x }}" {{ 'selected' if form.get('type') == x }}>{{ t('type_' ~ x) }}</option>{% endfor %}
           </select>
         </div>
         <div>
           <label class="block text-sm font-semibold mb-1">{{ t('filter_category') }} *</label>
-          <select name="category" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+          <select id="listing-category" name="category" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
             {% for x in ['House', 'Apartment', 'Land', 'Commercial'] %}<option value="{{ x }}" {{ 'selected' if form.get('category') == x }}>{{ t('cat_' ~ x) }}</option>{% endfor %}
           </select>
         </div>
@@ -61,6 +61,7 @@
         </div>
       </div>
       <p class="text-xs text-slate-400 -mt-2">{{ t('f_price_hint') }}</p>
+      {% include "_property_fields.html" %}
 
       <div class="grid grid-cols-2 gap-3">
         <div>
@@ -128,7 +129,20 @@
         <h2 class="text-sm font-semibold">{{ t('location') }} *</h2>
         <p class="text-xs text-slate-500">{{ t('f_location_hint') }}</p>
       </div>
+      <div>
+        <button type="button" id="gps-btn" class="w-full px-4 py-3 text-sm font-bold rounded-lg bg-blue-50 text-blue-800 border border-blue-200">📍 {{ t('gps_button') }}</button>
+        <p class="text-xs text-slate-500 mt-2">{{ t('gps_hint') }}</p>
+        <p id="gps-status" class="text-xs text-blue-800 mt-1" role="status"></p>
+      </div>
       <div id="map" class="h-72 rounded-lg overflow-hidden border border-slate-200"></div>
+      <div>
+        <label for="street-name" class="block text-sm font-semibold mb-1">{{ t('street_name') }}</label>
+        <input id="street-name" name="street_name" maxlength="120" value="{{ form.get('street_name','') }}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+      </div>
+      <div>
+        <label for="landmarks" class="block text-sm font-semibold mb-1">{{ t('nearby_landmarks') }}</label>
+        <textarea id="landmarks" name="nearby_landmarks" maxlength="500" rows="3" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">{{ form.get('nearby_landmarks','') }}</textarea>
+      </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
           <label class="block text-sm font-semibold mb-1">{{ t('f_lat') }}</label>
@@ -182,6 +196,7 @@
         const p = marker.getLatLng();
         latEl.value = p.lat.toFixed(6);
         lngEl.value = p.lng.toFixed(6);
+        document.getElementById('gps-status').textContent = '';
       });
     } else {
       marker.setLatLng([lat, lng]);
@@ -195,6 +210,57 @@
   latEl.addEventListener('change', fromInputs);
   lngEl.addEventListener('change', fromInputs);
   fromInputs();
+
+  const gpsButton = document.getElementById('gps-btn');
+  const gpsStatus = document.getElementById('gps-status');
+  gpsButton.addEventListener('click', () => {
+    const failure = {{ t('gps_failed')|tojson }};
+    if (!navigator.geolocation) { gpsStatus.textContent = failure; return; }
+    gpsButton.disabled = true;
+    gpsStatus.textContent = {{ t('gps_searching')|tojson }};
+    navigator.geolocation.getCurrentPosition(({coords}) => {
+      gpsButton.disabled = false;
+      const lat = coords.latitude, lng = coords.longitude;
+      if (lat < 6 || lat > 12.2 || lng < 46.5 || lng > 51.5) {
+        gpsStatus.textContent = {{ t('gps_outside')|tojson }};
+        return;
+      }
+      setPoint(lat,lng);
+      map.setView([lat,lng],17);
+      gpsStatus.textContent = {{ t('gps_found')|tojson }}.replace('{n}', Math.round(coords.accuracy));
+    }, () => { gpsButton.disabled = false; gpsStatus.textContent = failure; },
+    {enableHighAccuracy: true, timeout: 15000, maximumAge: 0});
+  });
+  map.on('click', () => { gpsStatus.textContent = ''; });
+  latEl.addEventListener('input', () => { gpsStatus.textContent = ''; });
+  lngEl.addEventListener('input', () => { gpsStatus.textContent = ''; });
+
+  const category = document.getElementById('listing-category');
+  const purpose = document.getElementById('listing-purpose');
+  const availability = document.getElementById('detail-availability');
+  function refreshDetails() {
+    const cat = category.value, rent = purpose.value === 'Rent';
+    const housing = ['House','Apartment'].includes(cat);
+    const building = housing || cat === 'Commercial';
+    const allowed = {
+      bedrooms: housing, living_rooms: housing, bathrooms: building,
+      parking_spaces: building, furnishing: building, floors: ['House','Commercial'].includes(cat),
+      floor_number: ['Apartment','Commercial'].includes(cat),
+      land_length_m: cat === 'Land', land_width_m: cat === 'Land', rental_deposit: rent,
+      available_from: availability.value === 'from_date'
+    };
+    document.querySelectorAll('[data-detail-field]').forEach(el => {
+      const field = el.dataset.detailField;
+      const enabled = allowed[field] !== false;
+      el.hidden = !enabled;
+      el.querySelector('input,select').disabled = !enabled;
+    });
+    document.getElementById('detail-available_from').required = availability.value === 'from_date';
+  }
+  category.addEventListener('change', refreshDetails);
+  purpose.addEventListener('change', refreshDetails);
+  availability.addEventListener('change', refreshDetails);
+  refreshDetails();
 
   const imgInput = document.getElementById('images');
   const preview = document.getElementById('preview');
