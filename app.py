@@ -379,12 +379,18 @@ def rejection_message(value):
     )
 
 
+def seo_url(endpoint, **values):
+    """Canonical public URL from the configured origin, not request Host."""
+    return app.config["PASSWORD_PUBLIC_ORIGIN"] + url_for(endpoint, **values)
+
+
 @app.context_processor
 def inject_globals():
     lang = current_lang()
     return dict(
         t=lambda key, **kw: tr(lang, key, **kw),
         lang=lang,
+        seo_url=seo_url,
         brand=BRAND_NAME,
         current_user=g.get("user"),
         js_t={k: tr(lang, k) for k in JS_KEYS},
@@ -861,16 +867,16 @@ def _apply_form(prop, data):
 # --------------------------------------------------------------------------
 @app.route('/terms')
 def terms():
-    return render_template('terms.html')
+    return render_template('terms.html', seo_canonical=seo_url('terms'))
 
 @app.route('/privacy')
 def privacy():
-    return render_template('privacy.html')
+    return render_template('privacy.html', seo_canonical=seo_url('privacy'))
 
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    return render_template("index.html", seo_canonical=seo_url("index"))
 
 
 @app.route("/api/properties")
@@ -888,6 +894,7 @@ def property_detail(pid):
         abort(404)
     return render_template("property.html",
                            p=prop.to_dict(favorite_ids_for(g.user)),
+                           seo_canonical=seo_url("property_detail", pid=pid) if prop.status == "approved" else None,
                            owner_name=prop.owner_name,
                            manageable=manageable,
                            plus_code=plus_code(prop.latitude, prop.longitude))
@@ -910,7 +917,7 @@ def uploads(filename):
 
 @app.route("/favicon.ico")
 def favicon_ico():
-    return redirect(url_for("static", filename="favicon.svg"), code=301)
+    return redirect(url_for("static", filename="favicon-google.png"), code=301)
 
 
 @app.route("/healthz")
@@ -922,18 +929,18 @@ def healthz():
 def robots():
     body = ("User-agent: *\nDisallow: /admin\nDisallow: /dashboard\nDisallow: /add\n"
             "Disallow: /my-favorites\n"
-            f"Sitemap: {url_for('sitemap', _external=True)}\n")
+            f"Sitemap: {seo_url('sitemap')}\n")
     return Response(body, mimetype="text/plain")
 
 
 @app.route("/sitemap.xml")
 def sitemap():
-    urls = [url_for("index", _external=True)]
-    ids = db.session.scalars(select(Property.id).where(Property.status == "approved"))
-    urls += [url_for("property_detail", pid=i, _external=True) for i in ids]
+    urls = [seo_url("index")]
+    ids = db.session.scalars(select(Property.id).where(Property.status == "approved").order_by(Property.id))
+    urls += [seo_url("property_detail", pid=i) for i in ids]
     xml = ('<?xml version="1.0" encoding="UTF-8"?>'
            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-           + "".join(f"<url><loc>{u}</loc></url>" for u in urls) + "</urlset>")
+           + "".join(f"<url><loc>{escape(u)}</loc></url>" for u in urls) + "</urlset>")
     return Response(xml, mimetype="application/xml")
 
 
