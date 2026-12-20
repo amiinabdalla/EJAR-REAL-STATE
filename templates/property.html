@@ -4,9 +4,9 @@
 {% set price_text = '$' ~ '{:,.0f}'.format(p.price) ~ ((' ' ~ t('per_month')) if p.type == 'Rent' else '') %}
 {% set ejar_wa = admin_whatsapp or '252904661683' %}
 
-{% block title %}{{ p.title }} – {{ brand }}{% endblock %}
+{% block title %}{{ p.title }} – EJAR Real Estate{% endblock %}
 {% block meta_desc %}{{ price_text }} · {{ p.neighborhood }}, {{ p.city }} · {{ (p.description or '')[:140] }}{% endblock %}
-{% block og_image %}{% if p.images and p.images[0].startswith('/') %}{{ request.host_url.rstrip('/') ~ p.images[0] }}{% elif p.images %}{{ p.images[0] }}{% else %}{{ url_for('static', filename='logo.png', _external=True) }}{% endif %}{% endblock %}
+{% block og_image %}{% if p.status != "approved" %}{{ seo_url('static', filename='ejar-logo.jpg') }}{% elif p.images and p.images[0].startswith('/') %}{{ seo_url('index').rstrip('/') ~ p.images[0] }}{% elif p.images %}{{ p.images[0] }}{% else %}{{ seo_url('static', filename='ejar-logo.jpg') }}{% endif %}{% endblock %}
 
 {% block head %}
   {% include "_map_head.html" %}
