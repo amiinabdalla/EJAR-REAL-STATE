@@ -7,14 +7,20 @@
   <meta name="description" content="{% block meta_desc %}EJAR Real Estate & Properties - Bosaso{% endblock %}">
   <meta name="theme-color" content="#1d4ed8">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <meta property="og:site_name" content="EJAR">
+  <meta property="og:site_name" content="EJAR Real Estate">
+  {% if seo_canonical %}
+  <link rel="canonical" href="{{ seo_canonical }}">
+  <meta property="og:url" content="{{ seo_canonical }}">
+  {% else %}
+  <meta name="robots" content="noindex">
+  {% endif %}
   <meta property="og:type" content="website">
   <meta property="og:title" content="{{ self.title() }}">
   <meta property="og:description" content="{{ self.meta_desc() }}">
-  <meta property="og:image" content="{% block og_image %}{{ url_for('static', filename='logo.png', _external=True) }}{% endblock %}">
+  <meta property="og:image" content="{% block og_image %}{{ seo_url('static', filename='ejar-logo.jpg') }}{% endblock %}">
   <meta name="google-site-verification" content="JUS-C2Nf8LXr_prP81qfYKQ4Uw4fkSNppKT-m8Rp3uM" />
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
-  <link rel="apple-touch-icon" href="{{ url_for('static', filename='logo.png') }}">
+  <link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='favicon-google.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon-google.png') }}">
   <script src="https://cdn.tailwindcss.com"></script>
   {% block head %}{% endblock %}
 </head>
