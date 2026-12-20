@@ -17,12 +17,16 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="{{ self.title() }}">
   <meta property="og:description" content="{{ self.meta_desc() }}">
-  <meta property="og:image" content="{% block og_image %}{{ seo_url('static', filename='ejar-logo.jpg') }}{% endblock %}">
+  <meta property="og:image" content="{% block og_image %}{{ seo_url('static', filename='favicon-google.png') }}{% endblock %}">
   <meta name="google-site-verification" content="JUS-C2Nf8LXr_prP81qfYKQ4Uw4fkSNppKT-m8Rp3uM" />
-  <link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='favicon-google.png') }}">
+  <link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon-google.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon-google.png') }}">
   <script src="https://cdn.tailwindcss.com"></script>
   {% block head %}{% endblock %}
+  {% set analytics_public = seo_canonical and (seo_canonical == seo_url('index') or (p is defined and p.status == 'approved' and seo_canonical == seo_url('property_detail', pid=p.id))) and not (current_user and current_user.is_admin) %}
+  {% if analytics_public %}
+  <script defer src="{{ url_for('static', filename='ejar-analytics.js') }}?v=1"></script>
+  {% endif %}
 </head>
 <body class="min-h-screen flex flex-col bg-slate-50">
   <header class="bg-gradient-to-r from-blue-950 via-blue-900 to-blue-700 text-white shadow-lg border-b border-blue-800">
@@ -71,6 +75,15 @@
     {% endif %}
   {% endwith %}
 
+  {% if analytics_public %}
+  <section id="ejar-analytics-choice" hidden class="max-w-7xl mx-auto w-full px-4 py-3" aria-label="Analytics preferences">
+    <div class="bg-white border border-slate-200 rounded-lg p-3 flex flex-wrap items-center gap-3 text-sm text-slate-700">
+      <span class="flex-1">{{ 'Waxaan isticmaalnaa Google Analytics si aan u fahanno booqashooyinka iyo gujisyada. Waa ikhtiyaari.' if lang == 'so' else 'Optional Google Analytics helps us understand visits and clicks.' }} <a class="underline" href="{{ url_for('privacy') }}">{{ 'Asturnaanta' if lang == 'so' else 'Privacy policy' }}</a></span>
+      <button id="ejar-analytics-allow" type="button" class="border border-blue-700 rounded px-3 py-2 text-blue-800">{{ 'Oggolow' if lang == 'so' else 'Allow analytics' }}</button>
+      <button id="ejar-analytics-deny" type="button" class="border border-slate-400 rounded px-3 py-2">{{ 'Diid' if lang == 'so' else 'Decline' }}</button>
+    </div>
+  </section>
+  {% endif %}
   <div class="flex-1">
     {% block content %}{% endblock %}
   </div>
@@ -124,6 +137,7 @@
     <!-- Bottom Copyright -->
     <div class="border-t border-white/15 py-4 text-center text-xs text-blue-200/80">
       © 2026 EJAR · All Rights Reserved
+      {% if analytics_public %}<button id="ejar-analytics-settings" type="button" class="ml-2 underline" hidden>{{ 'Dejinta analytics' if lang == 'so' else 'Analytics preferences' }}</button>{% endif %}
     </div>
   </footer>
 
