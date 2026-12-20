@@ -1,5 +1,16 @@
 {% extends "base.html" %}
+{% block title %}{{ 'EJAR – Guryo Kiro iyo Iib ah Boosaaso, Soomaaliya' if lang == 'so' else 'EJAR – Houses for Rent & Sale in Bosaso, Somalia' }}{% endblock %}
+{% block meta_desc %}{{ 'Ka raadi EJAR guryo kiro ah, apartments, dhul iyo goobo ganacsi oo Boosaaso iyo Puntland ku yaalla. Eeg qiimaha, sawirrada iyo goobta.' if lang == 'so' else 'Find houses, apartments, land and commercial properties for rent or sale in Bosaso and Puntland, Somalia. Browse prices, photos and locations on EJAR.' }}{% endblock %}
 {% block head %}
+  <script type="application/ld+json">
+  {{ {
+    "@context": "https://schema.org",
+    "@graph": [
+      {"@type": "WebSite", "@id": seo_url('index') ~ "#website", "url": seo_url('index'), "name": "EJAR Real Estate", "alternateName": ["EJAR", "EJAR Real Estate & Properties"], "publisher": {"@id": seo_url('index') ~ "#organization"}},
+      {"@type": "Organization", "@id": seo_url('index') ~ "#organization", "url": seo_url('index'), "name": "EJAR Real Estate", "alternateName": "EJAR", "logo": seo_url('static', filename='favicon-google.png')}
+    ]
+  } | tojson }}
+  </script>
   {% include "_map_head.html" %}
   <style>
     #map { height: 100%; min-height: 420px; }
@@ -10,6 +21,7 @@
 {% block content %}
   <!-- Search & advanced filters. Fields = query parameters of /api/properties -->
   <section class="max-w-7xl mx-auto px-4 mt-4">
+    <h1 class="text-xl sm:text-2xl font-bold text-slate-900 mb-3">{{ 'EJAR Real Estate – Guryo kiro iyo iib ah' if lang == 'so' else 'EJAR Real Estate – Homes for rent and sale' }}</h1>
     <form id="filters" class="bg-white rounded-xl shadow p-4 grid grid-cols-2 md:grid-cols-4 gap-3 items-end" autocomplete="off">
       <div class="col-span-2">
         <label class="block text-xs font-semibold text-slate-500 mb-1" for="f-q">{{ t('filter_q') }}</label>
