@@ -22,7 +22,7 @@
   <!-- Search & advanced filters. Fields = query parameters of /api/properties -->
   <section class="max-w-7xl mx-auto px-4 mt-4">
     <h1 class="text-xl sm:text-2xl font-bold text-slate-900 mb-3">{{ 'EJAR Real Estate – Guryo kiro iyo iib ah' if lang == 'so' else 'EJAR Real Estate – Homes for rent and sale' }}</h1>
-    <form id="filters" class="bg-white rounded-xl shadow p-4 grid grid-cols-2 md:grid-cols-4 gap-3 items-end" autocomplete="off">
+    <form id="filters" novalidate class="bg-white rounded-xl shadow p-4 grid grid-cols-2 md:grid-cols-4 gap-3 items-end" autocomplete="off">
       <div class="col-span-2">
         <label class="block text-xs font-semibold text-slate-500 mb-1" for="f-q">{{ t('filter_q') }}</label>
         <input id="f-q" type="search" name="q" maxlength="100" placeholder="{{ t('filter_q_ph') }}"
@@ -61,12 +61,12 @@
       </div>
       <div>
         <label class="block text-xs font-semibold text-slate-500 mb-1" for="f-min">{{ t('filter_min') }}</label>
-        <input id="f-min" type="number" name="min_price" min="0" inputmode="numeric" placeholder="0"
+        <input id="f-min" type="number" name="min_price" min="0" step="any" inputmode="numeric" placeholder="0"
                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
       </div>
       <div>
         <label class="block text-xs font-semibold text-slate-500 mb-1" for="f-max">{{ t('filter_max') }}</label>
-        <input id="f-max" type="number" name="max_price" min="0" inputmode="numeric"
+        <input id="f-max" type="number" name="max_price" min="0" step="any" inputmode="numeric"
                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
       </div>
       <details class="col-span-2 md:col-span-4 rounded-lg border border-slate-200 p-3">
@@ -91,7 +91,8 @@
       <div id="map"></div>
     </div>
     <div class="lg:col-span-2 lg:order-1">
-      <p id="count" class="text-sm text-slate-500 mb-2">{{ t('loading') }}</p>
+      <p id="count" role="status" aria-live="polite" class="text-sm text-slate-500 mb-2">{{ t('loading') }}</p>
+      <p id="bedroomNote" hidden class="text-xs text-slate-600 mb-3">{{ t('unknown_bedrooms') }}</p>
       <div id="list" class="space-y-4 lg:max-h-[640px] lg:overflow-y-auto lg:pr-1"></div>
     </div>
   </main>
@@ -172,7 +173,7 @@ const EJAR_WA = {{ admin_whatsapp|tojson }};
         <p class="text-sm text-slate-600 mt-2" style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(p.description)}</p>
         <div class="mt-3 space-y-2" onclick="event.stopPropagation()">
           ${waButton(p, false)}
-          <a href="/property/${p.id}" class="block text-center text-sm text-blue-700 font-semibold hover:underline">${esc(T.view_details)} →</a>
+          <a href="${esc(detailLink(p.id))}" class="block text-center text-sm text-blue-700 font-semibold hover:underline">${esc(T.view_details)} →</a>
         </div>
       </div>
     </article>`;
@@ -187,11 +188,12 @@ const EJAR_WA = {{ admin_whatsapp|tojson }};
       <div style="color:#1d4ed8;font-weight:700">${esc(priceLabel(p))}</div>
       <div style="font-size:12px;color:#64748b;margin-bottom:6px">📍 ${esc(p.neighborhood)}, ${esc(p.city)} ${p.is_verified ? '· ' + esc(T.verified) + ' 🛡️' : ''}</div>
       ${waButton(p, true)}
-      <a href="/property/${p.id}" style="display:block;text-align:center;font-size:12px;margin-top:6px">${esc(T.view_details)} →</a>
+      <a href="${esc(detailLink(p.id))}" style="display:block;text-align:center;font-size:12px;margin-top:6px">${esc(T.view_details)} →</a>
     </div>`;
   }
 
   function highlightCard(id) {
+    selectedCard = id;
     document.querySelectorAll('#list article').forEach(a => a.classList.remove('card-active'));
     const el = document.getElementById('card-' + id);
     if (el) { el.classList.add('card-active'); el.scrollIntoView({behavior: 'smooth', block: 'nearest'}); }
@@ -226,24 +228,103 @@ const EJAR_WA = {{ admin_whatsapp|tojson }};
     return p;
   }
 
-  async function loadProperties() {
-    const params = currentParams();
-    history.replaceState(null, '', params.toString() ? '?' + params.toString() : window.location.pathname);
-    const listEl = document.getElementById('list');
+  let requestGeneration = 0;
+  let activeRequest = null;
+  let selectedCard = null;
+  let appliedSearch = null;
+  const listEl = document.getElementById('list');
+  const countEl = document.getElementById('count');
+  const noteEl = document.getElementById('bedroomNote');
+  const STORAGE_KEY = 'ejar-search-view-v8';
+
+  function detailLink(id) {
+    return '/property/' + Number(id) + '?return_to=' +
+      encodeURIComponent(appliedSearch || '/');
+  }
+
+  function rememberView() {
+    if (appliedSearch === null) return;
     try {
-      const res = await fetch('/api/properties?' + params.toString(), { credentials: 'same-origin' });
+      const center = map.getCenter();
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+        query: new URL(appliedSearch, location.origin).searchParams.toString(),
+        center: [center.lat, center.lng], zoom: map.getZoom(),
+        selected: selectedCard, scroll: window.scrollY, listScroll: listEl.scrollTop
+      }));
+    } catch (_) { /* storage may be unavailable */ }
+  }
+
+  function takeView(params) {
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEY);
+      sessionStorage.removeItem(STORAGE_KEY);
+      const view = JSON.parse(raw || 'null');
+      return view && view.query === params.toString() ? view : null;
+    } catch (_) { return null; }
+  }
+
+  function invalidateSearch() {
+    requestGeneration++;
+    if (activeRequest) activeRequest.abort();
+  }
+
+  function clearResults() {
+    markerLayer.clearLayers();
+    Object.keys(markers).forEach(k => delete markers[k]);
+    selectedCard = null;
+    listEl.replaceChildren();
+    appliedSearch = null;
+  }
+
+  function resultMessage(message, action, buttonLabel) {
+    listEl.innerHTML = '<div class="bg-white rounded-xl shadow p-6 text-center text-slate-600">' +
+      '<p>' + esc(message) + '</p><button type="button" class="mt-3 text-blue-700 font-semibold underline">' +
+      esc(buttonLabel) + '</button></div>';
+    listEl.querySelector('button').addEventListener('click', action);
+  }
+
+  function resetSearch() {
+    form.reset();
+    updateAreas();
+    loadProperties();
+  }
+
+  function validSearch() {
+    const min = form.elements.min_price.value;
+    const max = form.elements.max_price.value;
+    return form.checkValidity() && !(min !== '' && max !== '' && Number(min) > Number(max));
+  }
+
+  async function loadProperties(restoreView = false) {
+    invalidateSearch();
+    const generation = requestGeneration;
+    clearResults();
+    const params = currentParams();
+    noteEl.hidden = !params.has('min_bedrooms');
+    if (!validSearch()) {
+      countEl.textContent = T.invalid_search;
+      resultMessage(T.invalid_search, resetSearch, T.reset);
+      return;
+    }
+    const view = restoreView === true ? takeView(params) : null;
+    const path = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+    history.replaceState(history.state, '', path);
+    countEl.textContent = T.loading;
+    const controller = new AbortController();
+    activeRequest = controller;
+    try {
+      const res = await fetch('/api/properties?' + params.toString(), { credentials: 'same-origin', signal: controller.signal });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
-
-      markerLayer.clearLayers();
-      Object.keys(markers).forEach(k => delete markers[k]);
-      document.getElementById('count').textContent =
+      if (generation !== requestGeneration) return;
+      appliedSearch = path;
+      countEl.textContent =
         data.length === 1 ? T.found_1 : T.found_n.replace('{n}', data.length);
 
       if (!data.length) {
         const c = CITY_CENTERS[form.elements['city'].value];
         if (c) map.setView(c, 12);
-        listEl.innerHTML = '<div class="bg-white rounded-xl shadow p-6 text-center text-slate-500">' + esc(T.none_found) + '</div>';
+        resultMessage(T.none_found, resetSearch, T.reset);
         return;
       }
       listEl.innerHTML = data.map(cardHTML).join('');
@@ -268,9 +349,27 @@ const EJAR_WA = {{ admin_whatsapp|tojson }};
           if (window.innerWidth < 1024) document.getElementById('map').scrollIntoView({behavior: 'smooth', block: 'center'});
         });
       });
+      if (view) {
+        if (Array.isArray(view.center) && view.center.length === 2 && view.center.every(Number.isFinite)
+            && Number.isFinite(view.zoom) && view.zoom >= 0 && view.zoom <= 22) {
+          map.setView(view.center, view.zoom, {animate: false});
+        }
+        const card = document.getElementById('card-' + view.selected);
+        if (card) { card.classList.add('card-active'); selectedCard = view.selected; }
+        requestAnimationFrame(() => {
+          if (generation !== requestGeneration) return;
+          listEl.scrollTop = Number(view.listScroll) || 0;
+          window.scrollTo(0, Number(view.scroll) || 0);
+        });
+      }
     } catch (err) {
-      listEl.innerHTML = '<div class="bg-red-100 text-red-700 rounded-xl p-4">' + esc(T.load_error) + '</div>';
+      if (generation !== requestGeneration || err.name === 'AbortError') return;
+      clearResults();
+      countEl.textContent = T.load_error;
+      resultMessage(T.load_error, () => loadProperties(), T.retry);
       console.error(err);
+    } finally {
+      if (generation === requestGeneration) activeRequest = null;
     }
   }
 
@@ -278,10 +377,17 @@ const EJAR_WA = {{ admin_whatsapp|tojson }};
   const debouncedLoad = debounce(loadProperties, 350);
 
   form.addEventListener('submit', e => { e.preventDefault(); loadProperties(); });
-  document.getElementById('resetBtn').addEventListener('click', () => { form.reset(); updateAreas(); loadProperties(); });
+  document.getElementById('resetBtn').addEventListener('click', resetSearch);
   ['property_type', 'status', 'furnishing', 'availability', 'verified_location'].forEach(n => form.elements[n].addEventListener('change', loadProperties));
   form.elements['city'].addEventListener('change', () => { updateAreas(); loadProperties(); });
-  ['q', 'location', 'min_price', 'max_price', 'min_bedrooms', 'min_size'].forEach(n => form.elements[n].addEventListener('input', debouncedLoad));
-  loadProperties();
+  ['q', 'location', 'min_price', 'max_price', 'min_bedrooms', 'min_size'].forEach(n => form.elements[n].addEventListener('input', () => { invalidateSearch(); clearResults(); countEl.textContent = T.loading; debouncedLoad(); }));
+  document.addEventListener('click', e => {
+    const link = e.target.closest('a[href]');
+    if (link && link.origin === location.origin && /^\/property\/\d+$/.test(link.pathname)) {
+      selectedCard = link.pathname.split('/').pop();
+      rememberView();
+    }
+  }, true);
+  loadProperties(true);
 </script>
 {% endblock %}
