@@ -2,7 +2,7 @@
   <img src="static/logo.png" alt="Puntland Homes logo" width="120">
 </p>
 
-<h1 align="center">Puntland Homes</h1>
+<h1 align="center">EJAR REAL STATE</h1>
 
 <p align="center">
   <b>A real estate &amp; land marketplace for Puntland, Somalia.</b><br>
