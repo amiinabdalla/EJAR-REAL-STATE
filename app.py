@@ -42,6 +42,7 @@ from security import (rate_limited, record_event, register_security, client_ip,
                       login_limited, reset_login_limit)
 from password_features import register_password_routes, set_session_identity, valid_session_identity
 from password_tokens import trusted_origin
+from search_v8 import validate_numbers, search_return_url
 from property_v6 import (FORM_FIELDS, parse_details, migration_statements, applicable, location_changed)
 
 # --------------------------------------------------------------------------
@@ -490,14 +491,6 @@ def _like(value):
     return f"%{escaped}%"
 
 
-def _number(value):
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return None
-    return number if math.isfinite(number) else None
-
-
 def build_property_query(args, only_approved=True):
     """Search & filter. Supported query parameters:
 
@@ -528,16 +521,18 @@ def build_property_query(args, only_approved=True):
     if location:
         query = query.where(Property.neighborhood.ilike(_like(location), escape="\\"))
 
-    low, high = _number(args.get("min_price")), _number(args.get("max_price"))
+    numbers = validate_numbers(args)
+    low, high = numbers["min_price"], numbers["max_price"]
     if low is not None:
         query = query.where(Property.price >= low)
     if high is not None:
         query = query.where(Property.price <= high)
 
-    bedrooms = _number(args.get("min_bedrooms"))
-    if bedrooms is not None and 0 <= bedrooms <= 100:
-        query = query.where(Property.bedrooms >= bedrooms)
-    min_size = _number(args.get("min_size"))
+    bedrooms = numbers["min_bedrooms"]
+    if bedrooms is not None:
+        # Unknown bedroom counts are not confirmed matches. Never infer from titles.
+        query = query.where(Property.bedrooms.is_not(None), Property.bedrooms >= bedrooms)
+    min_size = numbers["min_size"]
     if min_size is not None and min_size > 0:
         query = query.where(Property.size_m2 >= min_size)
     furnishing = args.get("furnishing")
@@ -881,7 +876,11 @@ def index():
 
 @app.route("/api/properties")
 def api_properties():
-    props = db.session.scalars(build_property_query(request.args)).all()
+    try:
+        query = build_property_query(request.args)
+    except ValueError:
+        return jsonify(error=tr(current_lang(), "invalid_search")), 400
+    props = db.session.scalars(query).all()
     fav_ids = favorite_ids_for(g.user)
     return jsonify([p.to_dict(fav_ids) for p in props])      # public: no owner data
 
@@ -895,6 +894,7 @@ def property_detail(pid):
     return render_template("property.html",
                            p=prop.to_dict(favorite_ids_for(g.user)),
                            seo_canonical=seo_url("property_detail", pid=pid) if prop.status == "approved" else None,
+                           search_return=search_return_url(request.args.get("return_to")),
                            owner_name=prop.owner_name,
                            manageable=manageable,
                            plus_code=plus_code(prop.latitude, prop.longitude))
