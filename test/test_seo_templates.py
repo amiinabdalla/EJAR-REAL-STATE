@@ -53,7 +53,7 @@ class SEOTests(unittest.TestCase):
             self.assertIn('name="google-site-verification"', html)
             self.assertIn('rel="canonical" href="' + ORIGIN + '/"', html)
             self.assertNotIn('content="noindex"', html)
-            self.assertIn('rel="icon" type="image/png" sizes="192x192"', html)
+            self.assertIn('rel="icon" type="image/png" sizes="512x512"', html)
 
     def test_property_public_and_draft(self):
         p = dict.fromkeys(FORM_FIELDS)
@@ -76,7 +76,7 @@ class SEOTests(unittest.TestCase):
     def test_asset_files(self):
         data = (ROOT / "static/favicon-google.png").read_bytes()
         self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
-        self.assertEqual(struct.unpack(">II", data[16:24]), (192, 192))
+        self.assertEqual(struct.unpack(">II", data[16:24]), (512, 512))
         self.assertTrue((ROOT / "static/ejar-logo.jpg").is_file())
 
 
