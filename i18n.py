@@ -102,6 +102,10 @@ _T = {
     "found_1": ("1 property found", "1 liis ayaa la helay"),
     "none_found": ("No properties match your filters.",
                    "Wax liis ah oo ku habboon ma jiraan."),
+    "invalid_search": ("Enter valid non-negative prices and room counts. Minimum price cannot exceed maximum price.", "Geli qiime iyo tiro qolal sax ah oo aan tabanayn. Qiimaha ugu yar kama badnaan karo kan ugu badan."),
+    "unknown_bedrooms": ("Homes without a confirmed bedroom count are excluded when filtering by bedrooms.", "Guryaha aan tirada qolalkooda la xaqiijin laguma daro raadinta qolalka."),
+    "retry": ("Try again", "Mar kale isku day"),
+    "ask_about_home": ("Ask about this property", "Wax ka weydii hantidan"),
     "load_error": ("Could not load properties.", "Liisaska lama soo rari karin."),
 
     # property labels
@@ -287,6 +291,7 @@ _T = {
 # Keys the browser JavaScript on the home page needs
 JS_KEYS = (
     "loading", "found_n", "found_1", "none_found", "load_error", "per_month",
+    "invalid_search", "unknown_bedrooms", "retry", "reset",
     "verified", "contact_wa", "no_photo", "view_details", "wa_message",
     "bedrooms", "bathrooms", "size_m2", "location_checked",
     "type_Rent", "type_Sale", "cat_House", "cat_Land", "cat_Apartment",
